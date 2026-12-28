@@ -1,0 +1,15 @@
+{
+  "evenementId": "3f1c2a9e-7b4d-4e2a-9c61-0d8e5b7a1f24",
+  "type": "TicketEntrant",
+  "emisLe": "2026-12-28T09:10:02Z",
+  "source": "simulateur",
+  "contenu": {
+    "numero": "INC-10025",
+    "priorite": "HAUTE",
+    "categorie": "reseau",
+    "sous_categorie": "wifi",
+    "groupe": "support_reseau",
+    "canal": "portail",
+    "ouvert_le": "2026-12-28T09:10:00Z"
+  }
+}

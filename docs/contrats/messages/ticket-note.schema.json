@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiops.local/contrats/messages/ticket-note.schema.json",
+  "title": "TicketNote",
+  "description": "Ticket noté par le service de calcul du risque, publié dans le topic tickets-notes et lu par l'API, qui le renvoie à l'interface (événement SSE ticket-note).",
+  "allOf": [{ "$ref": "enveloppe.schema.json" }],
+  "type": "object",
+  "properties": {
+    "type": { "const": "TicketNote" },
+    "source": { "const": "calcul-risque" },
+    "contenu": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evenement_entrant_id", "ticket", "probabilite", "classe_risque", "version_modele", "calcule_le"],
+      "properties": {
+        "evenement_entrant_id": {
+          "description": "evenementId du message TicketEntrant noté.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "ticket": { "$ref": "ticket-entrant.schema.json#/$defs/ticketOuvert" },
+        "probabilite": { "type": "number", "minimum": 0, "maximum": 1 },
+        "classe_risque": { "type": "string", "enum": ["FAIBLE", "MOYEN", "ELEVE"] },
+        "version_modele": { "type": "string", "minLength": 1 },
+        "calcule_le": { "type": "string", "format": "date-time", "pattern": "Z$" }
+      }
+    }
+  }
+}

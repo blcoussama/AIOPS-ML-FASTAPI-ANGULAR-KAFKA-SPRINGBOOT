@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiops.local/contrats/messages/enveloppe.schema.json",
+  "title": "Enveloppe commune des messages Kafka",
+  "description": "Format commun à tous les messages des topics tickets-entrants et tickets-notes. La clé de partition Kafka est le numéro du ticket.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["evenementId", "type", "emisLe", "source", "contenu"],
+  "properties": {
+    "evenementId": {
+      "description": "Identifiant unique du message (UUID). Sert à ne traiter un message qu'une seule fois.",
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "type": { "type": "string", "enum": ["TicketEntrant", "TicketNote"] },
+    "emisLe": {
+      "description": "Horodatage d'émission, ISO 8601 en UTC.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "source": { "type": "string", "enum": ["simulateur", "calcul-risque"] },
+    "contenu": { "type": "object" }
+  }
+}

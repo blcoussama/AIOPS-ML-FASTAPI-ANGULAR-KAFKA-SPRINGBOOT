@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiops.local/contrats/messages/ticket-entrant.schema.json",
+  "title": "TicketEntrant",
+  "description": "Ticket qui vient d'être ouvert, publié par le simulateur dans le topic tickets-entrants. Ne contient QUE des informations connues à l'ouverture : aucune date de résolution, durée, statut final ni réaffectation.",
+  "allOf": [{ "$ref": "enveloppe.schema.json" }],
+  "type": "object",
+  "properties": {
+    "type": { "const": "TicketEntrant" },
+    "source": { "const": "simulateur" },
+    "contenu": { "$ref": "#/$defs/ticketOuvert" }
+  },
+  "$defs": {
+    "ticketOuvert": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["numero", "priorite", "categorie", "ouvert_le"],
+      "properties": {
+        "numero": { "type": "string", "minLength": 1 },
+        "priorite": { "type": "string", "enum": ["CRITIQUE", "HAUTE", "MOYENNE", "BASSE"] },
+        "categorie": { "type": "string", "minLength": 1 },
+        "sous_categorie": { "type": ["string", "null"] },
+        "groupe": { "type": ["string", "null"] },
+        "canal": { "type": ["string", "null"] },
+        "ouvert_le": { "type": "string", "format": "date-time", "pattern": "Z$" }
+      }
+    }
+  }
+}
