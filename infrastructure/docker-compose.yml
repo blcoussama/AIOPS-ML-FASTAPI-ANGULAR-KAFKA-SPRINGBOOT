@@ -1,0 +1,95 @@
+# Infrastructure locale d'AIOps : PostgreSQL, Kafka (mode KRaft) et Kafka UI.
+# Démarrage, depuis ce dossier, avec un fichier .env copié de .env.example :
+#   docker compose up -d
+# L'API, le calcul du risque, le simulateur et l'interface s'ajouteront à ce fichier.
+
+name: aiops
+
+services:
+
+  # Base aiops, partagée par l'API et le calcul du risque (schéma géré par Alembic)
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?à définir dans .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans .env}
+      POSTGRES_DB: aiops
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U $${POSTGRES_USER} -d aiops"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Kafka en mode KRaft (sans ZooKeeper), un seul nœud broker + contrôleur
+  kafka:
+    image: apache/kafka:4.1.0
+    environment:
+      CLUSTER_ID: 4YjAc8X1QSKMkPsBBYL2UQ
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      # INTERNE : kafka:9092 pour les conteneurs ; EXTERNE : localhost:9092 pour les programmes lancés sur le poste
+      KAFKA_LISTENERS: INTERNE://:9092,EXTERNE://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNE://kafka:9092,EXTERNE://localhost:${KAFKA_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNE:PLAINTEXT,EXTERNE:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNE
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # Les topics sont créés explicitement par kafka-topics (plus bas), jamais par erreur de nom
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # Un seul nœud : facteur de réplication 1 pour les topics internes
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    ports:
+      - "${KAFKA_PORT:-9092}:19092"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  # Crée les trois topics au démarrage, puis s'arrête (ne recrée rien s'ils existent déjà)
+  kafka-topics:
+    image: apache/kafka:4.1.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for topic in tickets-entrants tickets-notes tickets-entrants.erreurs; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
+        done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list
+    restart: "no"
+
+  # Interface web pour voir les topics et leurs messages
+  kafka-ui:
+    image: ghcr.io/kafbat/kafka-ui:v1.2.0
+    environment:
+      KAFKA_CLUSTERS_0_NAME: aiops
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports:
+      - "${KAFKA_UI_PORT:-8085}:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  postgres-data:
+  kafka-data:
