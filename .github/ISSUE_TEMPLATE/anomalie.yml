@@ -1,0 +1,45 @@
+name: Anomalie
+description: Un comportement incorrect à corriger
+labels: ["fix"]
+body:
+  - type: dropdown
+    id: partie
+    attributes:
+      label: Partie concernée
+      options:
+        - Données (import, nettoyage, qualité)
+        - Modèle (entraînement, évaluation, prédiction)
+        - API
+        - Temps réel (simulateur, Kafka, calcul du risque)
+        - Interface Angular
+        - Infrastructure (Docker, CI, supervision)
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Ce qui ne va pas.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduire
+    attributes:
+      label: Étapes pour reproduire
+      value: |
+        1.
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Résultat attendu
+    validations:
+      required: true
+  - type: textarea
+    id: obtenu
+    attributes:
+      label: Résultat obtenu
+      description: Message d'erreur, extrait de journal, capture.
+    validations:
+      required: true
