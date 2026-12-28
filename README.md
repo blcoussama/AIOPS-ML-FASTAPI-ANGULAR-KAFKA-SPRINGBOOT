@@ -14,4 +14,4 @@ Plateforme d'aide à la décision pour les équipes de support informatique : el
 
 ## Démarrage
 
-Les instructions de lancement seront ajoutées avec les premiers composants.
+Infrastructure locale (PostgreSQL, Kafka, Kafka UI) : voir [`infrastructure/README.md`](infrastructure/README.md). Les instructions des autres composants seront ajoutées avec eux.
