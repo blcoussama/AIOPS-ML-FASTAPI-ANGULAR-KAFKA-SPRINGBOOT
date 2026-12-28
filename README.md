@@ -15,3 +15,7 @@ Plateforme d'aide à la décision pour les équipes de support informatique : el
 ## Démarrage
 
 Infrastructure locale (PostgreSQL, Kafka, Kafka UI) : voir [`infrastructure/README.md`](infrastructure/README.md). Les instructions des autres composants seront ajoutées avec eux.
+
+## Intégration continue
+
+Chaque Pull Request vers `main` est vérifiée par GitHub Actions (`.github/workflows/ci.yml`) : `backend` (Ruff et pytest), `front` (construction et tests de l'interface) et `simulateur` (`./mvnw verify`). Les trois contrôles doivent réussir pour fusionner.

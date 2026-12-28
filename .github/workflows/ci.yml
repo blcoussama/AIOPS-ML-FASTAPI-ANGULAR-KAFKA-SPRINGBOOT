@@ -1,0 +1,140 @@
+# Vérifie chaque Pull Request vers main et chaque push sur main : backend Python, interface Angular
+# et simulateur Spring Boot. Aucun secret ni service externe n'est nécessaire.
+# Tant qu'une partie n'a pas encore de code, son contrôle le signale et passe.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Sur une Pull Request, un nouveau push annule l'exécution en cours.
+# Sur main, chaque exécution va jusqu'au bout.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Le backend a-t-il du code ?
+        id: code
+        run: |
+          if [ -f pyproject.toml ]; then echo "present=oui" >> "$GITHUB_OUTPUT"
+          else echo "present=non" >> "$GITHUB_OUTPUT"; echo "::notice::backend : pas encore de pyproject.toml, contrôle sauté"; fi
+
+      - name: Installer Python 3.12 avec le cache pip
+        if: steps.code.outputs.present == 'oui'
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: Installer le backend et ses outils de test
+        if: steps.code.outputs.present == 'oui'
+        run: pip install -e ".[dev]"
+
+      - name: Contrôler le style et les erreurs (Ruff)
+        if: steps.code.outputs.present == 'oui'
+        run: ruff check .
+
+      - name: Lancer les tests (pytest)
+        if: steps.code.outputs.present == 'oui'
+        run: pytest -q --junitxml=rapports/pytest.xml
+
+      - name: Joindre les rapports de tests en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapports-backend
+          path: backend/rapports/
+          retention-days: 7
+
+  front:
+    name: front
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: L'interface a-t-elle du code ?
+        id: code
+        run: |
+          if [ -f package-lock.json ]; then echo "present=oui" >> "$GITHUB_OUTPUT"
+          else echo "present=non" >> "$GITHUB_OUTPUT"; echo "::notice::front : pas encore de package-lock.json, contrôle sauté"; fi
+
+      - name: Installer Node.js 24 avec le cache npm
+        if: steps.code.outputs.present == 'oui'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer les dépendances
+        if: steps.code.outputs.present == 'oui'
+        run: npm ci
+
+      - name: Construire l'interface
+        if: steps.code.outputs.present == 'oui'
+        run: npx ng build
+
+      - name: Tester l'interface
+        if: steps.code.outputs.present == 'oui'
+        run: npx ng test --watch=false
+
+  simulateur:
+    name: simulateur
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: simulateur
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Le simulateur a-t-il du code ?
+        id: code
+        run: |
+          if [ -f mvnw ] && [ -f pom.xml ]; then echo "present=oui" >> "$GITHUB_OUTPUT"
+          else echo "present=non" >> "$GITHUB_OUTPUT"; echo "::notice::simulateur : pas encore de projet Maven, contrôle sauté"; fi
+
+      - name: Installer Java 21 (Temurin) avec le cache Maven
+        if: steps.code.outputs.present == 'oui'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: simulateur/pom.xml
+
+      - name: Compiler et tester le simulateur
+        if: steps.code.outputs.present == 'oui'
+        run: ./mvnw -B -ntp verify
+
+      - name: Joindre les rapports de tests en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapports-simulateur
+          path: simulateur/target/surefire-reports/
+          retention-days: 7
