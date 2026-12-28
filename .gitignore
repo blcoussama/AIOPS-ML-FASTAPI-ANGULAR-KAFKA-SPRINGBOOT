@@ -1,0 +1,40 @@
+# Réglages personnels de l'éditeur
+.claude/settings.local.json
+.vscode/
+.idea/
+
+# Secrets — seul .env.example entre au dépôt
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+.ipynb_checkpoints/
+
+# Données et modèles (seul l'extrait donnees/exemple/ est versionné)
+donnees/brutes/
+backend/artefacts/*
+!backend/artefacts/.gitkeep
+mlruns/
+
+# Node / Angular
+node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Java / Maven
+simulateur/target/
+
+# Système
+.DS_Store
+Thumbs.db
+~$*
