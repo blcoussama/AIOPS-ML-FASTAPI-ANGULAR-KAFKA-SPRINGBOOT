@@ -1,0 +1,888 @@
+openapi: 3.1.0
+info:
+  title: AIOps — API
+  version: 1.0.0
+  description: |
+    API de la plateforme AIOps : import de l'historique des tickets, indicateurs, prédiction du risque
+    de dépassement SLA à l'ouverture d'un ticket, modèles, paramètres et flux temps réel.
+
+    **Rôles** : `AGENT`, `RESPONSABLE`, `DATA_SCIENTIST`, `ADMIN`. Chaque route indique les rôles
+    autorisés (`x-roles`). Le contrôle des droits est fait par l'API.
+
+    **Horodatages** : ISO 8601 en UTC (`2026-12-28T09:10:00Z`).
+
+    **Erreurs** : toujours au format `Erreur`. Une erreur interne rend 500 sans détail technique.
+
+    **Aide à la décision** : une prédiction n'est jamais une garantie ; l'API n'exécute aucune action
+    à partir d'un ticket ou d'une prédiction.
+servers:
+  - url: http://localhost:8000
+security:
+  - jeton: []
+tags:
+  - name: Authentification
+  - name: Santé
+  - name: Imports et qualité
+  - name: Tickets et indicateurs
+  - name: Prédictions
+  - name: Modèles
+  - name: Paramètres
+  - name: Simulateur
+  - name: Temps réel
+
+paths:
+  /api/auth/jeton:
+    post:
+      tags: [Authentification]
+      summary: Se connecter et obtenir un jeton
+      operationId: obtenirJeton
+      security: []
+      x-roles: [public]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Identifiants' }
+      responses:
+        '200':
+          description: Jeton JWT valable 8 heures
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Jeton' }
+        '401': { $ref: '#/components/responses/IdentifiantsInvalides' }
+        '422': { $ref: '#/components/responses/RequeteInvalide' }
+
+  /api/sante:
+    get:
+      tags: [Santé]
+      summary: État de l'API, de la base et du modèle en service
+      operationId: lireSante
+      security: []
+      x-roles: [public]
+      responses:
+        '200':
+          description: État des composants (rend 200 même si un composant est indisponible)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sante' }
+
+  /api/imports:
+    post:
+      tags: [Imports et qualité]
+      summary: Importer un fichier de tickets (CSV ou JSON, 50 Mo au plus)
+      operationId: importerFichier
+      x-roles: [DATA_SCIENTIST, ADMIN]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [fichier]
+              properties:
+                fichier:
+                  type: string
+                  format: binary
+                  description: Fichier `.csv` ou `.json`
+                version_jeu:
+                  type: string
+                  description: Identifiant de la version du jeu de données
+      responses:
+        '201':
+          description: Import terminé ; rapport d'import (les lignes rejetées n'interrompent pas l'import)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RapportImport' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '403': { $ref: '#/components/responses/AccesRefuse' }
+        '413': { $ref: '#/components/responses/FichierTropGros' }
+        '422': { $ref: '#/components/responses/RequeteInvalide' }
+        '503': { $ref: '#/components/responses/ServiceIndisponible' }
+    get:
+      tags: [Imports et qualité]
+      summary: Liste des imports, du plus récent au plus ancien
+      operationId: listerImports
+      x-roles: [DATA_SCIENTIST, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/taille'
+      responses:
+        '200':
+          description: Page d'imports
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items: { $ref: '#/components/schemas/RapportImport' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '403': { $ref: '#/components/responses/AccesRefuse' }
+
+  /api/imports/{id}/rejets:
+    get:
+      tags: [Imports et qualité]
+      summary: Lignes rejetées d'un import et leurs motifs
+      operationId: listerRejets
+      x-roles: [DATA_SCIENTIST, ADMIN]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/taille'
+      responses:
+        '200':
+          description: Page de lignes rejetées
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items: { $ref: '#/components/schemas/LigneRejetee' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '403': { $ref: '#/components/responses/AccesRefuse' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+
+  /api/qualite:
+    get:
+      tags: [Imports et qualité]
+      summary: Rapport de qualité des données du dernier import
+      operationId: lireQualite
+      x-roles: [DATA_SCIENTIST, ADMIN]
+      responses:
+        '200':
+          description: Rapport de qualité
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RapportQualite' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '403': { $ref: '#/components/responses/AccesRefuse' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+
+  /api/tickets:
+    get:
+      tags: [Tickets et indicateurs]
+      summary: Tickets filtrés et paginés, du plus récent au plus ancien
+      operationId: listerTickets
+      x-roles: [AGENT, RESPONSABLE, DATA_SCIENTIST, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/debut'
+        - $ref: '#/components/parameters/fin'
+        - $ref: '#/components/parameters/priorite'
+        - $ref: '#/components/parameters/categorie'
+        - $ref: '#/components/parameters/statut'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/taille'
+      responses:
+        '200':
+          description: Page de tickets
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items: { $ref: '#/components/schemas/Ticket' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '422': { $ref: '#/components/responses/RequeteInvalide' }
+
+  /api/indicateurs:
+    get:
+      tags: [Tickets et indicateurs]
+      summary: Indicateurs calculés selon les mêmes filtres que les tickets
+      operationId: lireIndicateurs
+      x-roles: [AGENT, RESPONSABLE, DATA_SCIENTIST, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/debut'
+        - $ref: '#/components/parameters/fin'
+        - $ref: '#/components/parameters/priorite'
+        - $ref: '#/components/parameters/categorie'
+        - $ref: '#/components/parameters/statut'
+      responses:
+        '200':
+          description: Indicateurs, avec leurs filtres et leurs unités
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Indicateurs' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '422': { $ref: '#/components/responses/RequeteInvalide' }
+
+  /api/predictions:
+    post:
+      tags: [Prédictions]
+      summary: Prédire le risque de dépassement SLA d'un ticket à son ouverture
+      description: |
+        N'accepte que les informations connues à l'ouverture. Un champ postérieur à l'ouverture
+        (`resolu_le`, `duree_resolution_minutes`, `statut`, `sla_depasse`, nombre de réaffectations…)
+        est refusé : 422 `CHAMP_INTERDIT`. Tout autre champ inconnu : 422 `REQUETE_INVALIDE`.
+        L'heure et le jour d'ouverture sont calculés à partir de `ouvert_le`.
+        La prédiction est enregistrée avec les entrées reçues et la version du modèle.
+      operationId: predire
+      x-roles: [AGENT, RESPONSABLE, DATA_SCIENTIST, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DemandePrediction' }
+      responses:
+        '200':
+          description: Probabilité, classe de risque et version du modèle
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Prediction' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '422': { $ref: '#/components/responses/RequeteInvalide' }
+        '503': { $ref: '#/components/responses/ServiceIndisponible' }
+    get:
+      tags: [Prédictions]
+      summary: Dernières prédictions enregistrées, de la plus récente à la plus ancienne
+      description: Sert notamment à l'écran du flux en direct pour recharger les 50 dernières prédictions après une coupure.
+      operationId: listerPredictions
+      x-roles: [AGENT, RESPONSABLE, DATA_SCIENTIST, ADMIN]
+      parameters:
+        - name: origine
+          in: query
+          schema: { $ref: '#/components/schemas/OriginePrediction' }
+        - name: limite
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: Liste des prédictions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PredictionEnregistree' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+
+  /api/predictions/a-risque:
+    get:
+      tags: [Prédictions]
+      summary: Tickets ouverts à risque élevé, du plus au moins menacé
+      operationId: listerTicketsARisque
+      x-roles: [AGENT, RESPONSABLE, DATA_SCIENTIST, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/priorite'
+        - $ref: '#/components/parameters/categorie'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/taille'
+      responses:
+        '200':
+          description: Page de tickets à risque, avec la date de la prédiction et la version du modèle
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items: { $ref: '#/components/schemas/PredictionEnregistree' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+
+  /api/modeles:
+    get:
+      tags: [Modèles]
+      summary: Versions entraînées, de la plus récente à la plus ancienne
+      operationId: listerModeles
+      x-roles: [AGENT, RESPONSABLE, DATA_SCIENTIST, ADMIN]
+      responses:
+        '200':
+          description: Liste des modèles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Modele' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+
+  /api/modeles/en-service:
+    get:
+      tags: [Modèles]
+      summary: Modèle en service, avec ses variables et ses métriques
+      operationId: lireModeleEnService
+      x-roles: [AGENT, RESPONSABLE, DATA_SCIENTIST, ADMIN]
+      responses:
+        '200':
+          description: Modèle en service
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Modele' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '503': { $ref: '#/components/responses/ServiceIndisponible' }
+
+  /api/modeles/{version}/mise-en-service:
+    patch:
+      tags: [Modèles]
+      summary: Mettre une version du modèle en service (une seule à la fois)
+      operationId: mettreEnService
+      x-roles: [DATA_SCIENTIST]
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema: { type: string, examples: [rf-v1] }
+      responses:
+        '200':
+          description: Le modèle désormais en service
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Modele' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '403': { $ref: '#/components/responses/AccesRefuse' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+
+  /api/parametres:
+    get:
+      tags: [Paramètres]
+      summary: Seuils de risque et rythme du simulateur
+      operationId: listerParametres
+      x-roles: [RESPONSABLE, DATA_SCIENTIST, ADMIN]
+      responses:
+        '200':
+          description: Liste des paramètres
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Parametre' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '403': { $ref: '#/components/responses/AccesRefuse' }
+
+  /api/parametres/{cle}:
+    put:
+      tags: [Paramètres]
+      summary: Modifier un paramètre
+      description: |
+        `seuil_moyen` et `seuil_eleve` : décimaux entre 0 et 1, `seuil_moyen < seuil_eleve`.
+        `rythme_simulateur_secondes` : entier entre 1 et 60 ; la nouvelle valeur est transmise au simulateur.
+      operationId: modifierParametre
+      x-roles: [ADMIN]
+      parameters:
+        - name: cle
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/CleParametre' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [valeur]
+              properties:
+                valeur: { type: string, examples: ['0.6'] }
+      responses:
+        '200':
+          description: Le paramètre modifié
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Parametre' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '403': { $ref: '#/components/responses/AccesRefuse' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+        '422': { $ref: '#/components/responses/RequeteInvalide' }
+
+  /api/simulateur:
+    get:
+      tags: [Simulateur]
+      summary: État du simulateur de tickets
+      operationId: lireSimulateur
+      x-roles: [ADMIN]
+      responses:
+        '200':
+          description: État du simulateur
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EtatSimulateur' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '403': { $ref: '#/components/responses/AccesRefuse' }
+        '503': { $ref: '#/components/responses/ServiceIndisponible' }
+
+  /api/simulateur/demarrer:
+    post:
+      tags: [Simulateur]
+      summary: Démarrer (ou reprendre) le rejeu des tickets
+      operationId: demarrerSimulateur
+      x-roles: [ADMIN]
+      responses:
+        '200':
+          description: État du simulateur après la commande
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EtatSimulateur' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '403': { $ref: '#/components/responses/AccesRefuse' }
+        '503': { $ref: '#/components/responses/ServiceIndisponible' }
+
+  /api/simulateur/arreter:
+    post:
+      tags: [Simulateur]
+      summary: Mettre le rejeu en pause
+      operationId: arreterSimulateur
+      x-roles: [ADMIN]
+      responses:
+        '200':
+          description: État du simulateur après la commande
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EtatSimulateur' }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+        '403': { $ref: '#/components/responses/AccesRefuse' }
+        '503': { $ref: '#/components/responses/ServiceIndisponible' }
+
+  /api/flux:
+    get:
+      tags: [Temps réel]
+      summary: Flux des tickets notés en temps réel (Server-Sent Events)
+      description: |
+        Chaque ticket noté par le service de calcul est envoyé à tous les écrans connectés :
+
+        ```
+        event: ticket-note
+        id: <evenementId du message TicketNote>
+        data: <contenu du message TicketNote, en JSON>
+        ```
+
+        Un commentaire `: ping` est envoyé toutes les 15 secondes pour garder la connexion ouverte.
+        Le jeton peut être passé dans le paramètre `jeton`, car `EventSource` ne permet pas d'en-tête.
+      operationId: suivreFlux
+      x-roles: [AGENT, RESPONSABLE, DATA_SCIENTIST, ADMIN]
+      parameters:
+        - name: jeton
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Flux d'événements
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/NonConnecte' }
+
+components:
+  securitySchemes:
+    jeton:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    debut:
+      name: debut
+      in: query
+      description: Début de la période (date d'ouverture, incluse)
+      schema: { type: string, format: date }
+    fin:
+      name: fin
+      in: query
+      description: Fin de la période (date d'ouverture, incluse)
+      schema: { type: string, format: date }
+    priorite:
+      name: priorite
+      in: query
+      description: Une ou plusieurs priorités
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { $ref: '#/components/schemas/Priorite' }
+    categorie:
+      name: categorie
+      in: query
+      description: Une ou plusieurs catégories normalisées
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { type: string }
+    statut:
+      name: statut
+      in: query
+      description: Un ou plusieurs statuts
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { $ref: '#/components/schemas/Statut' }
+    page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    taille:
+      name: taille
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  responses:
+    RequeteInvalide:
+      description: Requête non conforme (`REQUETE_INVALIDE`, `CHAMP_INTERDIT`, `COLONNE_MANQUANTE`, `FORMAT_NON_SUPPORTE`, `VALEUR_INVALIDE`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erreur' }
+    IdentifiantsInvalides:
+      description: Identifiant ou mot de passe incorrect (`IDENTIFIANTS_INVALIDES`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erreur' }
+    NonConnecte:
+      description: Jeton absent, invalide ou expiré (`NON_CONNECTE`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erreur' }
+    AccesRefuse:
+      description: Rôle insuffisant (`ACCES_REFUSE`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erreur' }
+    Introuvable:
+      description: Ressource inconnue (`MODELE_INTROUVABLE`, `IMPORT_INTROUVABLE`, `PARAMETRE_INTROUVABLE`, `AUCUN_IMPORT`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erreur' }
+    FichierTropGros:
+      description: Fichier de plus de 50 Mo (`FICHIER_TROP_GROS`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erreur' }
+    ServiceIndisponible:
+      description: Le service ne peut pas répondre (`AUCUN_MODELE_EN_SERVICE`, `BASE_INDISPONIBLE`, `SIMULATEUR_INDISPONIBLE`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erreur' }
+
+  schemas:
+    Priorite:
+      type: string
+      enum: [CRITIQUE, HAUTE, MOYENNE, BASSE]
+    Statut:
+      type: string
+      enum: [NOUVEAU, EN_COURS, EN_ATTENTE, RESOLU, FERME, ANNULE]
+    ClasseRisque:
+      type: string
+      enum: [FAIBLE, MOYEN, ELEVE]
+    OriginePrediction:
+      type: string
+      enum: [DEMANDE, TEMPS_REEL]
+    Role:
+      type: string
+      enum: [AGENT, RESPONSABLE, DATA_SCIENTIST, ADMIN]
+    CleParametre:
+      type: string
+      enum: [seuil_moyen, seuil_eleve, rythme_simulateur_secondes]
+
+    Erreur:
+      type: object
+      required: [status, code, message, horodatage]
+      properties:
+        status: { type: integer, examples: [422] }
+        code: { type: string, examples: [CHAMP_INTERDIT] }
+        message: { type: string, examples: ["Le champ « resolu_le » n'est pas connu à l'ouverture d'un ticket."] }
+        horodatage: { type: string, format: date-time }
+        details:
+          description: Précisions facultatives (champ en cause, liste des erreurs de validation…)
+          type: object
+          additionalProperties: true
+
+    Page:
+      type: object
+      required: [elements, page, taille, total]
+      properties:
+        elements: { type: array, items: {} }
+        page: { type: integer, minimum: 1 }
+        taille: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0, description: Nombre total d'éléments }
+
+    Identifiants:
+      type: object
+      additionalProperties: false
+      required: [identifiant, mot_de_passe]
+      properties:
+        identifiant: { type: string, minLength: 1 }
+        mot_de_passe: { type: string, minLength: 1, format: password }
+
+    Jeton:
+      type: object
+      required: [jeton, type, expire_le, identifiant, role]
+      properties:
+        jeton: { type: string }
+        type: { type: string, const: Bearer }
+        expire_le: { type: string, format: date-time }
+        identifiant: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+
+    Sante:
+      type: object
+      required: [statut, api, base, modele_en_service]
+      properties:
+        statut:
+          type: string
+          enum: [OK, DEGRADE]
+          description: DEGRADE si la base est indisponible ou si aucun modèle n'est en service
+        api: { type: string, const: OK }
+        base: { type: string, enum: [OK, INDISPONIBLE] }
+        modele_en_service:
+          description: Version du modèle en service, ou null
+          type: [string, 'null']
+          examples: [rf-v1]
+
+    RapportImport:
+      type: object
+      required: [id, fichier, importe_le, lignes_lues, lignes_acceptees, lignes_rejetees, doublons]
+      properties:
+        id: { type: integer }
+        fichier: { type: string }
+        importe_le: { type: string, format: date-time }
+        importe_par: { type: string, description: Identifiant de l'utilisateur }
+        version_jeu: { type: [string, 'null'] }
+        lignes_lues: { type: integer, minimum: 0 }
+        lignes_acceptees: { type: integer, minimum: 0 }
+        lignes_rejetees: { type: integer, minimum: 0 }
+        doublons: { type: integer, minimum: 0 }
+
+    LigneRejetee:
+      type: object
+      required: [numero_ligne, contenu, motif_rejet]
+      properties:
+        numero_ligne: { type: integer, minimum: 1 }
+        contenu:
+          type: object
+          additionalProperties: true
+          description: La ligne d'origine, sans modification
+        motif_rejet: { type: string, examples: ["date de résolution avant l'ouverture"] }
+
+    RapportQualite:
+      type: object
+      required: [import_id, lignes, completude, doublons, valeurs_distinctes, repartitions]
+      properties:
+        import_id: { type: integer }
+        lignes: { type: integer, minimum: 0, description: Tickets nettoyés de l'import }
+        completude:
+          type: object
+          description: Part de valeurs renseignées par colonne, en pourcentage
+          additionalProperties: { type: number, minimum: 0, maximum: 100 }
+        doublons: { type: integer, minimum: 0 }
+        valeurs_distinctes:
+          type: object
+          description: Nombre de valeurs distinctes par colonne
+          additionalProperties: { type: integer, minimum: 0 }
+        repartitions:
+          type: object
+          description: Nombre de tickets par valeur, pour priorite, statut et categorie
+          additionalProperties:
+            type: object
+            additionalProperties: { type: integer, minimum: 0 }
+        cible:
+          type: object
+          description: Tickets dont la cible est connue, et part de SLA dépassés parmi eux
+          properties:
+            tickets_avec_cible: { type: integer, minimum: 0 }
+            taux_depassement: { type: [number, 'null'], minimum: 0, maximum: 100 }
+        jeu_simule:
+          type: boolean
+          description: Vrai si le jeu de données est simulé (affiché partout où il est utilisé)
+
+    Ticket:
+      type: object
+      required: [numero, ouvert_le, priorite, statut, categorie]
+      properties:
+        numero: { type: string, examples: [INC-10025] }
+        ouvert_le: { type: string, format: date-time }
+        resolu_le: { type: [string, 'null'], format: date-time }
+        priorite: { $ref: '#/components/schemas/Priorite' }
+        statut: { $ref: '#/components/schemas/Statut' }
+        categorie: { type: string }
+        sous_categorie: { type: [string, 'null'] }
+        groupe: { type: [string, 'null'] }
+        canal: { type: [string, 'null'] }
+        delai_promis_minutes: { type: [integer, 'null'], minimum: 0 }
+        duree_resolution_minutes: { type: [number, 'null'], minimum: 0 }
+        sla_depasse:
+          type: [boolean, 'null']
+          description: Résultat réel (null si la cible est inconnue) — jamais confondu avec une prédiction
+
+    Indicateurs:
+      type: object
+      required: [filtres, volume, backlog, delai_resolution_heures, taux_respect_sla, taux_depassement, tickets_a_risque]
+      properties:
+        filtres:
+          type: object
+          description: Les filtres appliqués, rappelés tels quels
+          properties:
+            debut: { type: [string, 'null'], format: date }
+            fin: { type: [string, 'null'], format: date }
+            priorite: { type: array, items: { $ref: '#/components/schemas/Priorite' } }
+            categorie: { type: array, items: { type: string } }
+            statut: { type: array, items: { $ref: '#/components/schemas/Statut' } }
+        volume:
+          type: integer
+          minimum: 0
+          description: Nombre de tickets dans les filtres, tickets annulés exclus
+        backlog:
+          type: integer
+          minimum: 0
+          description: Tickets non résolus (NOUVEAU, EN_COURS, EN_ATTENTE)
+        delai_resolution_heures:
+          type: object
+          description: Résolution − ouverture, tickets résolus seulement ; null s'il n'y en a aucun
+          required: [mediane, moyenne]
+          properties:
+            mediane: { type: [number, 'null'], minimum: 0 }
+            moyenne: { type: [number, 'null'], minimum: 0 }
+        taux_respect_sla:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 100
+          description: Résolus dans le délai / résolus dont le délai promis est connu × 100, en pourcentage
+        taux_depassement:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 100
+          description: 100 − taux de respect du SLA, en pourcentage
+        tickets_a_risque:
+          type: integer
+          minimum: 0
+          description: Tickets ouverts dont la dernière classe de risque est ELEVE
+        repartitions:
+          type: object
+          description: Nombre de tickets par priorité, par statut et par catégorie
+          properties:
+            priorite: { type: object, additionalProperties: { type: integer } }
+            statut: { type: object, additionalProperties: { type: integer } }
+            categorie: { type: object, additionalProperties: { type: integer } }
+        evolution:
+          type: array
+          description: Nombre de tickets ouverts par jour sur la période
+          items:
+            type: object
+            required: [date, volume]
+            properties:
+              date: { type: string, format: date }
+              volume: { type: integer, minimum: 0 }
+
+    DemandePrediction:
+      type: object
+      description: Uniquement les informations connues à l'ouverture du ticket (règle 5.3).
+      additionalProperties: false
+      required: [priorite, categorie, ouvert_le]
+      properties:
+        numero: { type: string, description: Facultatif pour un ticket saisi à la main, examples: [INC-10025] }
+        priorite: { $ref: '#/components/schemas/Priorite' }
+        categorie: { type: string, minLength: 1, examples: [reseau] }
+        sous_categorie: { type: string }
+        groupe: { type: string, examples: [support_reseau] }
+        canal: { type: string, examples: [portail] }
+        ouvert_le: { type: string, format: date-time }
+
+    FacteurRisque:
+      type: object
+      required: [variable, contribution]
+      properties:
+        variable: { type: string, examples: [priorite] }
+        valeur: { type: string, examples: [HAUTE] }
+        contribution:
+          type: number
+          description: Poids de la variable dans cette prédiction (positif = augmente le risque)
+
+    Prediction:
+      type: object
+      required: [probabilite, classe_risque, version_modele, calculee_le, avertissement]
+      properties:
+        numero: { type: [string, 'null'] }
+        probabilite: { type: number, minimum: 0, maximum: 1, examples: [0.78] }
+        classe_risque: { $ref: '#/components/schemas/ClasseRisque' }
+        version_modele: { type: string, examples: [rf-v1] }
+        calculee_le: { type: string, format: date-time }
+        facteurs:
+          type: array
+          description: Facteurs qui pèsent le plus dans cette prédiction (ML-07), si disponibles
+          items: { $ref: '#/components/schemas/FacteurRisque' }
+        avertissement: { type: string, const: 'Aide à la décision, pas une garantie.' }
+
+    PredictionEnregistree:
+      type: object
+      required: [id, probabilite, classe_risque, version_modele, calculee_le, origine, entrees]
+      properties:
+        id: { type: integer }
+        numero: { type: [string, 'null'] }
+        probabilite: { type: number, minimum: 0, maximum: 1 }
+        classe_risque: { $ref: '#/components/schemas/ClasseRisque' }
+        version_modele: { type: string }
+        calculee_le: { type: string, format: date-time }
+        origine: { $ref: '#/components/schemas/OriginePrediction' }
+        entrees: { $ref: '#/components/schemas/DemandePrediction' }
+
+    Modele:
+      type: object
+      required: [version, algorithme, entraine_le, version_jeu, variables, parametres, metriques, en_service]
+      properties:
+        version: { type: string, examples: [rf-v1] }
+        algorithme:
+          type: string
+          enum: [BASELINE, REGRESSION_LOGISTIQUE, RANDOM_FOREST]
+        entraine_le: { type: string, format: date-time }
+        version_jeu: { type: string }
+        variables:
+          type: array
+          description: Variables d'entrée, toutes connues à l'ouverture (5.3-4)
+          items: { type: string }
+        parametres:
+          type: object
+          description: Paramètres de l'algorithme et graine aléatoire
+          additionalProperties: true
+        metriques: { $ref: '#/components/schemas/Metriques' }
+        en_service: { type: boolean }
+
+    Metriques:
+      type: object
+      description: Mesurées sur le jeu de test, pour la classe « SLA dépassé »
+      required: [precision, recall, f1, matrice_confusion, tickets_test]
+      properties:
+        precision: { type: number, minimum: 0, maximum: 1 }
+        recall: { type: number, minimum: 0, maximum: 1 }
+        f1: { type: number, minimum: 0, maximum: 1 }
+        pr_auc: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        matrice_confusion:
+          type: object
+          required: [vrais_positifs, faux_positifs, vrais_negatifs, faux_negatifs]
+          properties:
+            vrais_positifs: { type: integer, minimum: 0 }
+            faux_positifs: { type: integer, minimum: 0 }
+            vrais_negatifs: { type: integer, minimum: 0 }
+            faux_negatifs: { type: integer, minimum: 0 }
+        tickets_test: { type: integer, minimum: 0 }
+
+    Parametre:
+      type: object
+      required: [cle, valeur]
+      properties:
+        cle: { $ref: '#/components/schemas/CleParametre' }
+        valeur: { type: string }
+        modifie_par: { type: [string, 'null'] }
+        modifie_le: { type: [string, 'null'], format: date-time }
+
+    EtatSimulateur:
+      type: object
+      required: [etat, rythme_secondes, tickets_publies, tickets_restants]
+      properties:
+        etat: { type: string, enum: [EN_MARCHE, EN_PAUSE, TERMINE] }
+        rythme_secondes: { type: integer, minimum: 1, maximum: 60 }
+        tickets_publies: { type: integer, minimum: 0 }
+        tickets_restants: { type: integer, minimum: 0 }
+        dernier_ticket: { type: [string, 'null'], description: Numéro du dernier ticket publié }

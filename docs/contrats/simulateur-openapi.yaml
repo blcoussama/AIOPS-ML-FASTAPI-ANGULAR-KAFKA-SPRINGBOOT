@@ -1,0 +1,74 @@
+openapi: 3.1.0
+info:
+  title: AIOps — API interne du simulateur
+  version: 1.0.0
+  description: |
+    Routes du simulateur de tickets (port 8090), appelées **uniquement par l'API** sur le réseau Docker :
+    l'interface passe par `/api/simulateur` et `/api/parametres/rythme_simulateur_secondes`.
+    Non exposées à l'extérieur. Erreurs au même format que l'API (`{ status, code, message, horodatage, details? }`).
+servers:
+  - url: http://simulateur:8090
+paths:
+  /simulateur/etat:
+    get:
+      summary: État du rejeu
+      operationId: lireEtat
+      responses:
+        '200':
+          description: État
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EtatSimulateur' }
+  /simulateur/demarrer:
+    post:
+      summary: Démarrer ou reprendre le rejeu, dans l'ordre chronologique des ouvertures
+      operationId: demarrer
+      responses:
+        '200':
+          description: État après la commande
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EtatSimulateur' }
+  /simulateur/arreter:
+    post:
+      summary: Mettre le rejeu en pause (il reprend au ticket suivant)
+      operationId: arreter
+      responses:
+        '200':
+          description: État après la commande
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EtatSimulateur' }
+  /simulateur/rythme:
+    put:
+      summary: Changer le rythme de publication
+      operationId: changerRythme
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [secondes]
+              properties:
+                secondes: { type: integer, minimum: 1, maximum: 60 }
+      responses:
+        '200':
+          description: État après la commande
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EtatSimulateur' }
+        '422':
+          description: Valeur hors bornes (`VALEUR_INVALIDE`)
+components:
+  schemas:
+    EtatSimulateur:
+      type: object
+      required: [etat, rythme_secondes, tickets_publies, tickets_restants]
+      properties:
+        etat: { type: string, enum: [EN_MARCHE, EN_PAUSE, TERMINE] }
+        rythme_secondes: { type: integer, minimum: 1, maximum: 60 }
+        tickets_publies: { type: integer, minimum: 0 }
+        tickets_restants: { type: integer, minimum: 0 }
+        dernier_ticket: { type: [string, 'null'] }

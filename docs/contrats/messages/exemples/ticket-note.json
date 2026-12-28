@@ -1,0 +1,22 @@
+{
+  "evenementId": "a8e4d0c3-52f1-4b7e-8d2a-6c9f13e0b571",
+  "type": "TicketNote",
+  "emisLe": "2026-12-28T09:10:03Z",
+  "source": "calcul-risque",
+  "contenu": {
+    "evenement_entrant_id": "3f1c2a9e-7b4d-4e2a-9c61-0d8e5b7a1f24",
+    "ticket": {
+      "numero": "INC-10025",
+      "priorite": "HAUTE",
+      "categorie": "reseau",
+      "sous_categorie": "wifi",
+      "groupe": "support_reseau",
+      "canal": "portail",
+      "ouvert_le": "2026-12-28T09:10:00Z"
+    },
+    "probabilite": 0.78,
+    "classe_risque": "ELEVE",
+    "version_modele": "rf-v1",
+    "calcule_le": "2026-12-28T09:10:03Z"
+  }
+}
