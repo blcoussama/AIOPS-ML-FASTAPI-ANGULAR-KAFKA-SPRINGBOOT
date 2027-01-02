@@ -18,6 +18,8 @@ class Configuration(BaseSettings):
     postgres_db: str = "aiops"
     # Dossier des modèles sauvegardés (artefacts/<version>/modele.joblib), hors Git
     aiops_dossier_artefacts: Path = Path(__file__).resolve().parents[2] / "artefacts"
+    # Adresses autorisées à appeler l'API depuis un navigateur (CORS), séparées par des virgules
+    aiops_origines: str = "http://localhost:4200"
 
     @property
     def url_base(self) -> str:
