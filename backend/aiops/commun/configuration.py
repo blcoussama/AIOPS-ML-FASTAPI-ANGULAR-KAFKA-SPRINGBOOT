@@ -1,0 +1,31 @@
+"""Configuration lue dans les variables d'environnement (jamais de secret dans le code)."""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Configuration(BaseSettings):
+    model_config = SettingsConfigDict(extra="ignore")
+
+    # Adresse complète de la base ; si elle est absente, elle est construite à partir des variables POSTGRES_*.
+    aiops_database_url: str | None = None
+    postgres_user: str = "aiops"
+    postgres_password: str = ""
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+    postgres_db: str = "aiops"
+
+    @property
+    def url_base(self) -> str:
+        if self.aiops_database_url:
+            return self.aiops_database_url
+        return (
+            f"postgresql+psycopg://{self.postgres_user}:{self.postgres_password}"
+            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+        )
+
+
+@lru_cache
+def configuration() -> Configuration:
+    return Configuration()
