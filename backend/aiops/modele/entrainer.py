@@ -21,6 +21,7 @@ from aiops.bdd import Modele
 from aiops.bdd.enumerations import Algorithme
 from aiops.modele.cible import charger_jeu
 from aiops.modele.evaluer import mesurer
+from aiops.modele.explication import importance_globale
 from aiops.modele.preparation import creer_preparation
 from aiops.modele.separer import PART_TEST, separer
 from aiops.modele.variables import CIBLE, VARIABLES_AUTORISEES, verifier_variables
@@ -61,6 +62,7 @@ def entrainer(session: Session, version_jeu: str = "uci-498-2019-07-14") -> list
         metriques = mesurer(y_test.to_numpy(), pipeline.predict(x_test), probabilite)
         metriques["tickets_apprentissage"] = int(len(x_app))
         metriques["date_coupure"] = separation.date_coupure.isoformat()
+        metriques["importance_variables"] = importance_globale(pipeline, x_test, y_test)
         modeles.append(
             enregistrer(
                 session,

@@ -81,6 +81,23 @@ Apprentissage : 19 934 tickets (29/02/2016 → 11/05/2016, 40,0 % de SLA dépass
 
 Lecture : les deux modèles détectent environ 7 dépassements de SLA sur 10 (recall), au prix d'une fausse alerte sur deux environ (precision). La baseline, qui prédit toujours « respecté », n'en détecte aucun. Les deux modèles sont très proches ; la Random Forest est mise en service (F1 et PR-AUC un peu meilleurs). Ces résultats sont ceux mesurés, sans objectif fixé à l'avance ; le taux de dépassement plus faible de la période de test (23 % contre 40 %) limite la precision.
 
+### Facteurs de risque
+
+**Importance de chaque variable** : baisse de la PR-AUC sur le jeu de test quand on mélange ses valeurs (importance par permutation, 5 répétitions, graine 42). Elle est enregistrée avec chaque version, dans `metriques.importance_variables`.
+
+| Variable | Régression logistique | Random Forest |
+| --- | --- | --- |
+| Groupe de support | 0,170 | 0,204 |
+| Priorité | 0,110 | 0,081 |
+| Catégorie | 0,044 | 0,038 |
+| Sous-catégorie | 0,026 | 0,014 |
+| Heure et jour d'ouverture | 0,009 | 0,013 |
+| Canal | 0,000 | −0,001 |
+
+Le groupe qui reçoit le ticket à l'ouverture et sa priorité expliquent l'essentiel du risque ; le canal n'apporte rien (99 % des tickets arrivent par téléphone).
+
+**Facteurs d'une prédiction** (`aiops.modele.explication.facteurs`) : pour chaque variable, écart entre la probabilité du ticket et sa probabilité quand cette variable est remplacée par « manquant » ; les trois plus forts sont rendus au format `FacteurRisque` du contrat de l'API.
+
 ## Tests
 
 ```bash
