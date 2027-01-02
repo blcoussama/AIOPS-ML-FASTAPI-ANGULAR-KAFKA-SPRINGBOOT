@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from aiops.bdd.enumerations import ClasseRisque, OriginePrediction, Priorite, Statut
+from aiops.bdd.enumerations import Algorithme, ClasseRisque, OriginePrediction, Priorite, Statut
 
 
 class Sante(BaseModel):
@@ -114,3 +114,57 @@ class Indicateurs(BaseModel):
     tickets_a_risque: int
     repartitions: dict[str, dict[str, int]]
     evolution: list[VolumeJour]
+
+
+class ModeleSortie(BaseModel):
+    version: str
+    algorithme: Algorithme
+    entraine_le: datetime
+    version_jeu: str
+    variables: list[str]
+    parametres: dict[str, Any]
+    metriques: dict[str, Any] = Field(description="Mesurées sur le jeu de test, pour la classe « SLA dépassé »")
+    en_service: bool
+
+
+class ParametreSortie(BaseModel):
+    cle: str
+    valeur: str
+    modifie_par: str | None = None
+    modifie_le: datetime | None = None
+
+
+class NouvelleValeur(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    valeur: str = Field(examples=["0.6"])
+
+
+class RapportImport(BaseModel):
+    id: int
+    fichier: str
+    importe_le: datetime
+    importe_par: str | None = None
+    version_jeu: str | None = None
+    lignes_lues: int
+    lignes_acceptees: int
+    lignes_rejetees: int
+    doublons: int
+
+
+class LigneRejetee(BaseModel):
+    numero_ligne: int
+    contenu: dict[str, Any]
+    motif_rejet: str
+
+
+class RapportQualite(BaseModel):
+    import_id: int
+    lignes: int
+    completude: dict[str, float]
+    doublons: int
+    valeurs_distinctes: dict[str, int]
+    repartitions: dict[str, dict[str, int]]
+    cible: dict[str, Any] | None = None
+    durees_aberrantes: int | None = None
+    jeu_simule: bool | None = None

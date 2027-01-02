@@ -128,6 +128,12 @@ Contrat : `docs/contrats/openapi.yaml`. Toutes les erreurs ont le format `{ stat
 | `GET /api/tickets` | Tickets filtrés (période d'ouverture `debut`/`fin`, `priorite`, `categorie`, `statut`, répétables) et paginés (`page`, `taille`), du plus récent au plus ancien |
 | `GET /api/indicateurs` | Mêmes filtres, rappelés dans la réponse : volume (annulés exclus), backlog (NOUVEAU, EN_COURS, EN_ATTENTE), délai de résolution médian et moyen en heures (tickets résolus, durées aberrantes exclues), taux de respect et de dépassement du SLA en % (tickets résolus dont le respect est connu), tickets à risque, répartitions, évolution par jour |
 | `GET /api/predictions/a-risque` | Tickets ouverts dont la dernière prédiction est « élevé », du plus au moins menacé, paginés |
+| `POST /api/imports` | Importer un fichier CSV ou JSON (50 Mo au plus, champ `fichier`, `version_jeu` facultatif) : rapport d'import (lignes lues, acceptées, rejetées, doublons), 201 |
+| `GET /api/imports`, `GET /api/imports/{id}/rejets` | Imports du plus récent au plus ancien ; lignes rejetées d'un import avec leur motif |
+| `GET /api/qualite` | Rapport de qualité du dernier import |
+| `GET /api/modeles`, `GET /api/modeles/en-service` | Versions entraînées ; modèle en service avec ses variables et ses métriques mesurées sur le jeu de test (503 sans modèle) |
+| `PATCH /api/modeles/{version}/mise-en-service` | Met une version en service (une seule à la fois) ; ses seuils deviennent les seuils en vigueur |
+| `GET /api/parametres`, `PUT /api/parametres/{cle}` | `seuil_moyen`, `seuil_eleve` (entre 0 et 1, `seuil_moyen < seuil_eleve`), `rythme_simulateur_secondes` (entier de 1 à 60) ; valeur invalide → 422 |
 
 Le calcul du risque est écrit une seule fois (`aiops.modele.en_service.calculer_risque`) et sert aussi au calcul en temps réel.
 
