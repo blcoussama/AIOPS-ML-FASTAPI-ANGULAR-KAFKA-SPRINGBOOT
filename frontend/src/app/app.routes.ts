@@ -8,20 +8,16 @@ const enPreparation = () =>
 
 // Écrans et rôles : cahier des charges 7 et 3.3, conception 9.2. Le contrôle qui fait foi est celui de l'API.
 export const ECRANS: Routes = [
-  ecran(
-    '',
-    { titre: 'Vue générale', menu: { rubrique: 'Suivi', icone: 'dashboard' } },
-    enPreparation,
+  ecran('', { titre: 'Vue générale', menu: { rubrique: 'Suivi', icone: 'dashboard' } }, () =>
+    import('./features/vue-generale/vue-generale').then((m) => m.VueGenerale),
   ),
   ecran(
     'analyse',
     { titre: 'Analyse des incidents', menu: { rubrique: 'Suivi', icone: 'query_stats' } },
     enPreparation,
   ),
-  ecran(
-    'sla',
-    { titre: 'SLA et délais', menu: { rubrique: 'Suivi', icone: 'timer' } },
-    enPreparation,
+  ecran('sla', { titre: 'SLA et délais', menu: { rubrique: 'Suivi', icone: 'timer' } }, () =>
+    import('./features/sla/sla').then((m) => m.Sla),
   ),
   ecran(
     'predictions',

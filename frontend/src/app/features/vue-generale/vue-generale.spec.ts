@@ -127,8 +127,8 @@ describe('Sla', () => {
     expect(contenu).toMatch(/Tickets hors délai\s*9 300 tickets/);
     expect(contenu).toContain('125,1 heures');
     // La priorité basse (aucun ticket) n'apparaît pas dans la comparaison
-    const lignes = [...fixture.nativeElement.querySelectorAll('tbody tr')].map((tr: HTMLTableRowElement) =>
-      tr.cells[0].textContent?.trim(),
+    const lignes = [...fixture.nativeElement.querySelectorAll('tbody tr')].map(
+      (tr: HTMLTableRowElement) => tr.cells[0].textContent?.trim(),
     );
     expect(lignes).toEqual(['Critique', 'Haute', 'Moyenne']);
     backend.verify();
