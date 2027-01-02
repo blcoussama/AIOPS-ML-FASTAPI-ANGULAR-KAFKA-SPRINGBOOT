@@ -51,6 +51,8 @@ export interface Indicateurs {
   delai_resolution_heures: { mediane: number | null; moyenne: number | null };
   taux_respect_sla: number | null;
   taux_depassement: number | null;
+  tickets_dans_delai: number;
+  tickets_hors_delai: number;
   tickets_a_risque: number;
   repartitions: Record<string, Record<string, number>>;
   evolution: { date: string; volume: number }[];

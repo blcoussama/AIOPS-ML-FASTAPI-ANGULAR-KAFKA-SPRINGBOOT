@@ -754,12 +754,20 @@ components:
           type: [number, 'null']
           minimum: 0
           maximum: 100
-          description: Résolus dans le délai / résolus dont le délai promis est connu × 100, en pourcentage
+          description: Résolus dans le délai / résolus dont le respect du SLA est connu × 100, en pourcentage
         taux_depassement:
           type: [number, 'null']
           minimum: 0
           maximum: 100
           description: 100 − taux de respect du SLA, en pourcentage
+        tickets_dans_delai:
+          type: integer
+          minimum: 0
+          description: Tickets résolus dans le délai (même population que le taux de respect)
+        tickets_hors_delai:
+          type: integer
+          minimum: 0
+          description: Tickets résolus hors délai (même population que le taux de respect)
         tickets_a_risque:
           type: integer
           minimum: 0

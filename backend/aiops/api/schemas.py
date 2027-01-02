@@ -111,6 +111,8 @@ class Indicateurs(BaseModel):
     delai_resolution_heures: DelaiResolution
     taux_respect_sla: float | None = Field(description="En pourcentage")
     taux_depassement: float | None = Field(description="En pourcentage")
+    tickets_dans_delai: int = Field(description="Tickets résolus dans le délai")
+    tickets_hors_delai: int = Field(description="Tickets résolus hors délai")
     tickets_a_risque: int
     repartitions: dict[str, dict[str, int]]
     evolution: list[VolumeJour]

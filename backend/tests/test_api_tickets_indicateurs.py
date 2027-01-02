@@ -68,6 +68,7 @@ def test_indicateurs_conformes_aux_definitions(client_tickets):
     )
     assert indicateurs["taux_respect_sla"] == float(controle) == 33.3
     assert indicateurs["taux_depassement"] == 66.7
+    assert (indicateurs["tickets_dans_delai"], indicateurs["tickets_hors_delai"]) == (1, 2)
     assert indicateurs["repartitions"]["priorite"] == {"MOYENNE": 3, "CRITIQUE": 1}
     assert [jour["volume"] for jour in indicateurs["evolution"]] == [1, 2, 1]
 
