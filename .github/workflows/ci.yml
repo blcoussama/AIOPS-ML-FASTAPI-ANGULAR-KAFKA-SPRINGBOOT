@@ -26,6 +26,21 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # PostgreSQL jetable pour les tests : ils créent leur propre base temporaire sur ce serveur
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: aiops
+          POSTGRES_PASSWORD: aiops-ci
+          POSTGRES_DB: aiops
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aiops -d aiops"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v7
@@ -54,6 +69,8 @@ jobs:
 
       - name: Lancer les tests (pytest)
         if: steps.code.outputs.present == 'oui'
+        env:
+          AIOPS_DATABASE_URL: postgresql+psycopg://aiops:aiops-ci@localhost:5432/aiops
         run: pytest -q --junitxml=rapports/pytest.xml
 
       - name: Joindre les rapports de tests en cas d'échec
