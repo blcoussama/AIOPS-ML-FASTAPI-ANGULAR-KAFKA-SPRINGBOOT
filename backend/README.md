@@ -112,6 +112,23 @@ Random Forest en service : seuil moyen **0,31**, seuil élevé **0,53**. Résult
 
 Un ticket classé « élevé » dépasse son SLA 8 fois plus souvent qu'un ticket classé « faible ».
 
+## API
+
+```bash
+uvicorn aiops.api.app:app --port 8000        # documentation interactive : http://localhost:8000/docs
+```
+
+Contrat : `docs/contrats/openapi.yaml`. Toutes les erreurs ont le format `{ status, code, message, horodatage, details? }` ; une erreur interne rend 500 sans détail technique (identifiant de corrélation dans les journaux).
+
+| Route | Rôle |
+| --- | --- |
+| `GET /api/sante` | État de l'API, de la base et du modèle en service (`DEGRADE` si la base ou le modèle manquent) |
+| `POST /api/predictions` | Probabilité de dépassement, classe de risque, version du modèle, facteurs, avertissement ; la prédiction est enregistrée. Un champ postérieur à l'ouverture (`resolu_le`, `statut`…) → 422 `CHAMP_INTERDIT` ; sans modèle en service → 503 `AUCUN_MODELE_EN_SERVICE` |
+| `GET /api/predictions` | Dernières prédictions (filtre `origine`, `limite`) |
+| `GET /api/predictions/a-risque` | Tickets ouverts dont la dernière prédiction est « élevé », du plus au moins menacé, paginés |
+
+Le calcul du risque est écrit une seule fois (`aiops.modele.en_service.calculer_risque`) et sert aussi au calcul en temps réel.
+
 ## Tests
 
 ```bash
