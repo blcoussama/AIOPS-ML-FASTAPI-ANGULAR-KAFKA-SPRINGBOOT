@@ -91,6 +91,40 @@ Chiffres mesurés sur le jeu complet, au dernier événement. Les priorités cri
 | Catégorie manquante au premier événement | 39 tickets, enregistrés avec la catégorie `inconnue` |
 | Groupe manquant au premier événement | 906 tickets (3,6 %) |
 
+## Règles de nettoyage (règles 5.1-5 à 5.1-7)
+
+Appliquées à la reconstitution de chaque ticket (`backend/aiops/donnees/nettoyer.py`). La valeur d'origine de chaque champ transformé reste dans `tickets.valeurs_origine`.
+
+| Champ | Règle |
+| --- | --- |
+| Priorité | `1 - Critical` → CRITIQUE, `2 - High` → HAUTE, `3 - Moderate` → MOYENNE, `4 - Low` → BASSE |
+| Statut (dernier événement) | New → NOUVEAU ; Active → EN_COURS ; Awaiting User Info, Problem, Vendor, Evidence → EN_ATTENTE ; Resolved → RESOLU ; Closed → FERME ; Canceled → ANNULE ; toute autre valeur (`-100`) : ligne rejetée |
+| Canal | Phone → `telephone`, Email → `email`, Self service → `libre_service`, IVR → `serveur_vocal`, Direct opening → `ouverture_directe` |
+| Catégorie, sous-catégorie, groupe | Libellés gardés, espaces superflus retirés |
+| Catégorie manquante | `inconnue` (la colonne est obligatoire) |
+| Sous-catégorie, groupe, canal manquants | Laissés vides ; rien n'est inventé |
+| Date de résolution manquante | Laissée vide ; ticket exclu des indicateurs de délai |
+| Durée de résolution de plus de 90 jours | Aberrante : signalée (`duree_aberrante`), gardée telle quelle, exclue des indicateurs de délai ; la cible reste valable (fournie par l'outil) |
+
+Le seuil de 90 jours (2 160 h) se situe au-delà du 99ᵉ centile des durées (environ 118 jours au 99ᵉ, 30 jours au 95ᵉ) ; il touche 335 tickets (1,4 %).
+
+## Rapport de qualité (jeu complet)
+
+`python -m aiops.donnees.qualite` (même contenu que `GET /api/qualite`) :
+
+| Mesure | Valeur |
+| --- | --- |
+| Tickets | 24 918 |
+| Complétude au premier événement | catégorie 99,8 % · sous-catégorie 99,7 % · groupe 96,4 % · canal 100 % · date de résolution 93,8 % · cible 100 % |
+| Valeurs distinctes | priorité 4 · catégorie 58 (dont `inconnue`) · sous-catégorie 246 · groupe 69 · canal 5 |
+| Priorité à l'ouverture | MOYENNE 23 681 · BASSE 741 · HAUTE 311 · CRITIQUE 185 |
+| Canal | téléphone 24 684 · libre-service 161 · e-mail 61 · serveur vocal 9 · ouverture directe 3 |
+| Cible | 24 918 tickets avec cible, 36,6 % de SLA dépassés |
+| Durées aberrantes | 335 |
+| Doublons | 0 |
+
+La priorité à l'ouverture (premier événement) diffère un peu de la priorité finale du tableau plus haut : elle change après l'ouverture pour 1,5 % des tickets.
+
 ## Limites connues
 
 - **Journal incomplet au début** : pour 1 819 incidents, le premier événement enregistré est déjà à l'état Resolved (et 6 503 à Active) ; leurs valeurs « à l'ouverture » peuvent déjà avoir changé. Ils sont gardés, et la limite est signalée dans les résultats.

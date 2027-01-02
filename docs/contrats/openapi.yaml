@@ -694,6 +694,10 @@ components:
           properties:
             tickets_avec_cible: { type: integer, minimum: 0 }
             taux_depassement: { type: [number, 'null'], minimum: 0, maximum: 100 }
+        durees_aberrantes:
+          type: integer
+          minimum: 0
+          description: Tickets dont la durée de résolution dépasse 90 jours (signalés, exclus des indicateurs de délai)
         jeu_simule:
           type: boolean
           description: Vrai si le jeu de données est simulé (affiché partout où il est utilisé)
@@ -740,7 +744,7 @@ components:
           description: Tickets non résolus (NOUVEAU, EN_COURS, EN_ATTENTE)
         delai_resolution_heures:
           type: object
-          description: Résolution − ouverture, tickets résolus seulement ; null s'il n'y en a aucun
+          description: Résolution − ouverture, tickets résolus seulement, durées aberrantes (plus de 90 jours) exclues ; null s'il n'y en a aucun
           required: [mediane, moyenne]
           properties:
             mediane: { type: [number, 'null'], minimum: 0 }
@@ -787,7 +791,7 @@ components:
         categorie: { type: string, minLength: 1, examples: [reseau] }
         sous_categorie: { type: string }
         groupe: { type: string, examples: [support_reseau] }
-        canal: { type: string, examples: [portail] }
+        canal: { type: string, examples: [telephone], description: 'telephone, email, libre_service, serveur_vocal, ouverture_directe' }
         ouvert_le: { type: string, format: date-time }
 
     FacteurRisque:
