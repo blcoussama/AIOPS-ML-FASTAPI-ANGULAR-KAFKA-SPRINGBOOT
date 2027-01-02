@@ -59,6 +59,28 @@ python -m aiops.donnees.qualite            # rapport de qualité du dernier impo
 python -m aiops.donnees.qualite --import 3 # d'un import donné
 ```
 
+## Entraînement du modèle
+
+```bash
+python -m aiops.modele.entrainer --mettre-en-service RANDOM_FOREST
+```
+
+Le jeu d'apprentissage est formé des tickets dont la cible est connue. Il est séparé **chronologiquement, avant toute préparation** : 80 % des tickets les plus anciens servent à apprendre, 20 % des plus récents à tester. Trois pipelines (préparation + modèle) sont ajustés sur l'apprentissage seulement, puis mesurés sur **le même jeu de test**. Chacun est sauvegardé dans `artefacts/<version>/modele.joblib` et enregistré dans la table `modeles`, avec ses variables, ses paramètres (graine 42) et ses métriques.
+
+Variables d'entrée, toutes connues à l'ouverture : priorité, catégorie, sous-catégorie, groupe, canal, date d'ouverture (heure et jour de la semaine calculés dans le pipeline).
+
+### Résultats mesurés (jeu complet)
+
+Apprentissage : 19 934 tickets (29/02/2016 → 11/05/2016, 40,0 % de SLA dépassés). Test : 4 984 tickets (11/05/2016 → 16/02/2017, 23,0 % de SLA dépassés). Mesures sur la classe « SLA dépassé », seuil de décision 0,5 :
+
+| Modèle | Precision | Recall | F1 | PR-AUC | Vrais positifs | Faux positifs | Vrais négatifs | Faux négatifs |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Baseline (classe la plus fréquente) | 0,000 | 0,000 | 0,000 | 0,230 | 0 | 0 | 3 837 | 1 147 |
+| Régression logistique | 0,446 | 0,706 | 0,547 | 0,545 | 810 | 1 007 | 2 830 | 337 |
+| Random Forest | 0,434 | 0,745 | 0,549 | 0,550 | 855 | 1 113 | 2 724 | 292 |
+
+Lecture : les deux modèles détectent environ 7 dépassements de SLA sur 10 (recall), au prix d'une fausse alerte sur deux environ (precision). La baseline, qui prédit toujours « respecté », n'en détecte aucun. Les deux modèles sont très proches ; la Random Forest est mise en service (F1 et PR-AUC un peu meilleurs). Ces résultats sont ceux mesurés, sans objectif fixé à l'avance ; le taux de dépassement plus faible de la période de test (23 % contre 40 %) limite la precision.
+
 ## Tests
 
 ```bash
