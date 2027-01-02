@@ -125,6 +125,8 @@ Contrat : `docs/contrats/openapi.yaml`. Toutes les erreurs ont le format `{ stat
 | `GET /api/sante` | État de l'API, de la base et du modèle en service (`DEGRADE` si la base ou le modèle manquent) |
 | `POST /api/predictions` | Probabilité de dépassement, classe de risque, version du modèle, facteurs, avertissement ; la prédiction est enregistrée. Un champ postérieur à l'ouverture (`resolu_le`, `statut`…) → 422 `CHAMP_INTERDIT` ; sans modèle en service → 503 `AUCUN_MODELE_EN_SERVICE` |
 | `GET /api/predictions` | Dernières prédictions (filtre `origine`, `limite`) |
+| `GET /api/tickets` | Tickets filtrés (période d'ouverture `debut`/`fin`, `priorite`, `categorie`, `statut`, répétables) et paginés (`page`, `taille`), du plus récent au plus ancien |
+| `GET /api/indicateurs` | Mêmes filtres, rappelés dans la réponse : volume (annulés exclus), backlog (NOUVEAU, EN_COURS, EN_ATTENTE), délai de résolution médian et moyen en heures (tickets résolus, durées aberrantes exclues), taux de respect et de dépassement du SLA en % (tickets résolus dont le respect est connu), tickets à risque, répartitions, évolution par jour |
 | `GET /api/predictions/a-risque` | Tickets ouverts dont la dernière prédiction est « élevé », du plus au moins menacé, paginés |
 
 Le calcul du risque est écrit une seule fois (`aiops.modele.en_service.calculer_risque`) et sert aussi au calcul en temps réel.

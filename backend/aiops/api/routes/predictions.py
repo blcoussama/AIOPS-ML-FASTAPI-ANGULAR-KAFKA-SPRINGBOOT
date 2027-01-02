@@ -1,17 +1,15 @@
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from aiops.api.dependances import session_base
+from aiops.api.requetes import predictions_a_risque
 from aiops.api.schemas import DemandePrediction, Page, Prediction, PredictionEnregistree
 from aiops.bdd import Prediction as LignePrediction
-from aiops.bdd import Ticket
-from aiops.bdd.enumerations import ClasseRisque, OriginePrediction, Priorite, Statut
+from aiops.bdd.enumerations import OriginePrediction, Priorite
 from aiops.modele.en_service import calculer_risque
 
 routeur = APIRouter(tags=["Prédictions"])
-
-STATUTS_FERMES = (Statut.RESOLU, Statut.FERME, Statut.ANNULE)
 
 
 def enregistree(ligne: LignePrediction) -> PredictionEnregistree:
@@ -61,21 +59,7 @@ def lister_tickets_a_risque(
     taille: int = Query(20, ge=1, le=100),
     session: Session = Depends(session_base),
 ) -> Page[PredictionEnregistree]:
-    # Dernière prédiction de chaque ticket
-    derniere = (
-        select(LignePrediction.id)
-        .where(LignePrediction.numero_ticket.is_not(None))
-        .distinct(LignePrediction.numero_ticket)
-        .order_by(LignePrediction.numero_ticket, LignePrediction.calculee_le.desc(), LignePrediction.id.desc())
-    ).subquery()
-    requete = (
-        select(LignePrediction)
-        .join(derniere, derniere.c.id == LignePrediction.id)
-        .outerjoin(Ticket, Ticket.numero == LignePrediction.numero_ticket)
-        .where(LignePrediction.classe_risque == ClasseRisque.ELEVE)
-        # Ouvert : inconnu de la table des tickets (reçu en temps réel) ou pas encore résolu
-        .where(or_(Ticket.id.is_(None), Ticket.statut.not_in(STATUTS_FERMES)))
-    )
+    requete = predictions_a_risque()
     if priorite:
         requete = requete.where(LignePrediction.entrees["priorite"].astext.in_([p.value for p in priorite]))
     if categorie:
