@@ -83,6 +83,8 @@ def lire_indicateurs(
         ),
         taux_respect_sla=taux_respect,
         taux_depassement=round(100 - taux_respect, 1) if taux_respect is not None else None,
+        tickets_dans_delai=int(respectes or 0),
+        tickets_hors_delai=int(avec_cible or 0) - int(respectes or 0),
         tickets_a_risque=a_risque,
         repartitions=repartitions,
         evolution=evolution,
