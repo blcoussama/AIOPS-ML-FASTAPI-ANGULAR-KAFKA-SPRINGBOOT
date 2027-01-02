@@ -117,6 +117,8 @@ class Ticket(Base):
     delai_promis_minutes: Mapped[int | None] = mapped_column(Integer)
     # Jamais une variable du modèle (règle 5.3-2)
     duree_resolution_minutes: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    # Plus de 90 jours (règle 5.1-7) : signalée, exclue des indicateurs de délai
+    duree_aberrante: Mapped[bool] = mapped_column(server_default=text("false"))
     sla_depasse: Mapped[bool | None]
     import_id: Mapped[int] = mapped_column(ForeignKey("imports.id"))
 

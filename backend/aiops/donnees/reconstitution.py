@@ -5,16 +5,9 @@ et la cible du DERNIER. Lire le dernier événement pour les entrées serait une
 from decimal import Decimal
 from typing import Any
 
+from aiops.donnees import nettoyer
 from aiops.donnees.controles import lire_date
-from aiops.donnees.correspondances import INCONNU, PRIORITES, STATUTS
-
-# Catégorie manquante (0,2 % des tickets) : valeur explicite, jamais inventée (règle 5.1-6)
-CATEGORIE_INCONNUE = "inconnue"
-
-
-def _valeur(texte: str) -> str | None:
-    texte = (texte or "").strip()
-    return None if not texte or texte == INCONNU else texte
+from aiops.donnees.correspondances import PRIORITES, STATUTS
 
 
 def ordre_evenement(ligne: dict[str, str]) -> tuple[Any, int]:
@@ -39,18 +32,22 @@ def reconstituer(evenements: list[dict[str, str]]) -> dict[str, Any]:
         "resolu_le": resolu_le,
         "priorite": PRIORITES[premier["priority"]],
         "statut": STATUTS[dernier["incident_state"]],
-        "categorie": _valeur(premier["category"]) or CATEGORIE_INCONNUE,
-        "sous_categorie": _valeur(premier["subcategory"]),
-        "groupe": _valeur(premier["assignment_group"]),
-        "canal": _valeur(premier["contact_type"]),
+        "categorie": nettoyer.categorie(premier["category"]),
+        "sous_categorie": nettoyer.libelle(premier["subcategory"]),
+        "groupe": nettoyer.libelle(premier["assignment_group"]),
+        "canal": nettoyer.canal(premier["contact_type"]),
         "valeurs_origine": {
             "priority": premier["priority"],
             "category": premier["category"],
+            "subcategory": premier["subcategory"],
+            "assignment_group": premier["assignment_group"],
+            "contact_type": premier["contact_type"],
             "incident_state": dernier["incident_state"],
             "made_sla": dernier["made_sla"],
         },
         "delai_promis_minutes": None,  # non fourni par le jeu retenu
         "duree_resolution_minutes": duree,
+        "duree_aberrante": nettoyer.duree_aberrante(duree),
         # SLA dépassé = made_sla faux au dernier événement (règle 5.2-2, validée le 2/1/2027)
         "sla_depasse": dernier["made_sla"] == "false",
     }

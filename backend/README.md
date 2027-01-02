@@ -52,6 +52,13 @@ L'import lit un fichier CSV ou JSON (50 Mo au plus) au format du journal d'évé
 
 Un fichier sans l'une des colonnes obligatoires est refusé en entier (`COLONNE_MANQUANTE`).
 
+Les valeurs sont normalisées à la reconstitution (canal, libellés, valeurs manquantes, durées de plus de 90 jours signalées comme aberrantes) selon les règles écrites dans `donnees/README.md`.
+
+```bash
+python -m aiops.donnees.qualite            # rapport de qualité du dernier import (JSON)
+python -m aiops.donnees.qualite --import 3 # d'un import donné
+```
+
 ## Tests
 
 ```bash

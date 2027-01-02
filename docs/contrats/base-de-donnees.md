@@ -64,10 +64,11 @@ Les tickets nettoyés, utilisés par le modèle et les indicateurs.
 | `priorite` | `priorite` | non nul |
 | `statut` | `statut` | non nul |
 | `categorie` | `text` | non nul |
-| `sous_categorie`, `groupe`, `canal` | `text` | peuvent être nuls |
+| `sous_categorie`, `groupe`, `canal` | `text` | peuvent être nuls ; `canal` : `telephone`, `email`, `libre_service`, `serveur_vocal`, `ouverture_directe` |
 | `valeurs_origine` | `jsonb` | non nul — priorité, catégorie et statut avant normalisation |
 | `delai_promis_minutes` | `integer` | nul si inconnu ; ≥ 0 |
 | `duree_resolution_minutes` | `numeric(12,2)` | nul si non résolu ; ≥ 0 — **jamais une variable du modèle** |
+| `duree_aberrante` | `boolean` | non nul, défaut `false` — vrai si la durée dépasse 90 jours : signalée, exclue des indicateurs de délai, jamais modifiée |
 | `sla_depasse` | `boolean` | nul si la cible est inconnue |
 | `import_id` | `integer` | non nul, référence `imports(id)` |
 
