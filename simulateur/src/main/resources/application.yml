@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: simulateur
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+simulateur:
+  # Journal d'incidents rejoué (format de donnees/README.md)
+  fichier: ${SIMULATEUR_FICHIER:../donnees/exemple/incident_event_log_extrait.csv}
+  topic: tickets-entrants
+  # Un ticket publié toutes les N secondes (cahier des charges 5.8 : 2 s)
+  rythme-secondes: ${SIMULATEUR_RYTHME_SECONDES:2}
+  demarrage-automatique: ${SIMULATEUR_DEMARRAGE_AUTOMATIQUE:true}
