@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from aiops.api.dependances import session_base
 from aiops.api.filtres import Filtres, filtres
 from aiops.api.schemas import Page, TicketSortie
+from aiops.api.securite import TOUS, UtilisateurConnecte, exiger
 from aiops.bdd import Ticket
 
 routeur = APIRouter(tags=["Tickets et indicateurs"])
@@ -16,6 +17,7 @@ def lister_tickets(
     page: int = Query(1, ge=1),
     taille: int = Query(20, ge=1, le=100),
     session: Session = Depends(session_base),
+    _: UtilisateurConnecte = Depends(exiger(*TOUS)),
 ) -> Page[TicketSortie]:
     requete = choix.appliquer(select(Ticket))
     total = session.scalar(select(func.count()).select_from(requete.subquery())) or 0

@@ -4,7 +4,9 @@ from sqlalchemy.orm import Session
 
 from aiops.api.dependances import session_base
 from aiops.api.schemas import LigneRejetee, Page, RapportImport, RapportQualite
+from aiops.api.securite import UtilisateurConnecte, exiger
 from aiops.bdd import Import, TicketBrut, Utilisateur
+from aiops.bdd.enumerations import Role
 from aiops.commun.erreurs import ErreurMetier
 from aiops.donnees.importer import importer_fichier
 from aiops.donnees.qualite import rapport_qualite
@@ -37,9 +39,12 @@ async def importer(
     fichier: UploadFile = File(..., description="Fichier .csv ou .json"),
     version_jeu: str | None = Form(None),
     session: Session = Depends(session_base),
+    utilisateur: UtilisateurConnecte = Depends(exiger(Role.DATA_SCIENTIST, Role.ADMIN)),
 ) -> RapportImport:
     contenu = await fichier.read()
-    ligne = importer_fichier(session, contenu, fichier.filename or "fichier", version_jeu=version_jeu)
+    ligne = importer_fichier(
+        session, contenu, fichier.filename or "fichier", version_jeu=version_jeu, importe_par=utilisateur.id
+    )
     session.refresh(ligne)
     return rapport(session, ligne)
 
@@ -49,6 +54,7 @@ def lister_imports(
     page: int = Query(1, ge=1),
     taille: int = Query(20, ge=1, le=100),
     session: Session = Depends(session_base),
+    _: UtilisateurConnecte = Depends(exiger(Role.DATA_SCIENTIST, Role.ADMIN)),
 ) -> Page[RapportImport]:
     total = session.scalar(select(func.count()).select_from(Import)) or 0
     lignes = session.scalars(
@@ -63,6 +69,7 @@ def lister_rejets(
     page: int = Query(1, ge=1),
     taille: int = Query(20, ge=1, le=100),
     session: Session = Depends(session_base),
+    _: UtilisateurConnecte = Depends(exiger(Role.DATA_SCIENTIST, Role.ADMIN)),
 ) -> Page[LigneRejetee]:
     if session.get(Import, id) is None:
         raise ErreurMetier(404, "IMPORT_INTROUVABLE", f"L'import n° {id} n'existe pas.")
@@ -74,5 +81,7 @@ def lister_rejets(
 
 
 @routeur.get("/api/qualite", response_model=RapportQualite, summary="Rapport de qualité des données du dernier import")
-def lire_qualite(session: Session = Depends(session_base)) -> RapportQualite:
+def lire_qualite(
+    session: Session = Depends(session_base), _: UtilisateurConnecte = Depends(exiger(Role.DATA_SCIENTIST, Role.ADMIN))
+) -> RapportQualite:
     return RapportQualite(**rapport_qualite(session))

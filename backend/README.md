@@ -118,6 +118,20 @@ Un ticket classé « élevé » dépasse son SLA 8 fois plus souvent qu'un ticke
 uvicorn aiops.api.app:app --port 8000        # documentation interactive : http://localhost:8000/docs
 ```
 
+### Connexion et droits
+
+`POST /api/auth/jeton` avec `{ "identifiant", "mot_de_passe" }` rend un jeton JWT valable 8 heures, à envoyer dans l'en-tête `Authorization: Bearer <jeton>` ; seule `GET /api/sante` est publique. Chaque route vérifie le rôle (401 `NON_CONNECTE`, 403 `ACCES_REFUSE`) :
+
+| Fonction | Agent | Responsable | Data scientist | Administrateur |
+| --- | --- | --- | --- | --- |
+| Tickets, indicateurs, prédictions, modèles (lecture) | oui | oui | oui | oui |
+| Imports et qualité | | | oui | oui |
+| Mettre un modèle en service | | | oui | |
+| Lire les paramètres | | oui | oui | oui |
+| Modifier les paramètres | | | | oui |
+
+La migration `0003` crée un compte fictif par rôle (`agent`, `responsable`, `data-scientist`, `admin`) ; les mots de passe viennent des variables `AIOPS_MDP_AGENT`, `AIOPS_MDP_RESPONSABLE`, `AIOPS_MDP_DATA_SCIENTIST`, `AIOPS_MDP_ADMIN` (un rôle sans mot de passe défini n'a pas de compte ; relancer `alembic downgrade 0002 && alembic upgrade head` pour les changer). La base ne garde que l'empreinte bcrypt. La clé de signature vient de `AIOPS_CLE_JETON` : sans elle, la connexion est refusée (503).
+
 Contrat : `docs/contrats/openapi.yaml`. Toutes les erreurs ont le format `{ status, code, message, horodatage, details? }` ; une erreur interne rend 500 sans détail technique (identifiant de corrélation dans les journaux).
 
 | Route | Rôle |

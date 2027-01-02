@@ -14,6 +14,11 @@ from sqlalchemy.engine import make_url
 
 RACINE_BACKEND = Path(__file__).resolve().parents[1]
 
+# Valeurs de test uniquement (aucun secret réel) : clé des jetons et mots de passe des comptes de démonstration
+os.environ.setdefault("AIOPS_CLE_JETON", "cle-de-test-uniquement-pour-pytest-0123456789")
+for _role in ("AGENT", "RESPONSABLE", "DATA_SCIENTIST", "ADMIN"):
+    os.environ.setdefault(f"AIOPS_MDP_{_role}", f"essai-{_role.lower()}")
+
 
 @pytest.fixture(scope="session")
 def moteur_test() -> Iterator[Engine]:

@@ -1,6 +1,7 @@
 """Requêtes partagées entre plusieurs routes."""
 
 from sqlalchemy import Select, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on
 
 from aiops.bdd import Prediction, Ticket
 from aiops.bdd.enumerations import ClasseRisque, Statut
@@ -14,7 +15,7 @@ def predictions_a_risque() -> Select:
     derniere = (
         select(Prediction.id)
         .where(Prediction.numero_ticket.is_not(None))
-        .distinct(Prediction.numero_ticket)
+        .ext(distinct_on(Prediction.numero_ticket))
         .order_by(Prediction.numero_ticket, Prediction.calculee_le.desc(), Prediction.id.desc())
     ).subquery()
     return (

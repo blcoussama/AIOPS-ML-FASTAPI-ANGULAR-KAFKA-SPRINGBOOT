@@ -8,6 +8,7 @@ from aiops.api.dependances import session_base
 from aiops.api.filtres import Filtres, filtres
 from aiops.api.requetes import STATUTS_OUVERTS, predictions_a_risque
 from aiops.api.schemas import DelaiResolution, FiltresRappel, Indicateurs, VolumeJour
+from aiops.api.securite import TOUS, UtilisateurConnecte, exiger
 from aiops.bdd import Ticket
 from aiops.bdd.enumerations import Statut
 
@@ -21,7 +22,11 @@ def _pourcentage(numerateur: int, denominateur: int) -> float | None:
 @routeur.get(
     "/api/indicateurs", response_model=Indicateurs, summary="Indicateurs selon les mêmes filtres que les tickets"
 )
-def lire_indicateurs(choix: Filtres = Depends(filtres), session: Session = Depends(session_base)) -> Indicateurs:
+def lire_indicateurs(
+    choix: Filtres = Depends(filtres),
+    session: Session = Depends(session_base),
+    _: UtilisateurConnecte = Depends(exiger(*TOUS)),
+) -> Indicateurs:
     non_annules = choix.appliquer(select(Ticket).where(Ticket.statut != Statut.ANNULE)).subquery()
     t = non_annules.c
 

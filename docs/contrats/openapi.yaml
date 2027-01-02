@@ -51,6 +51,7 @@ paths:
               schema: { $ref: '#/components/schemas/Jeton' }
         '401': { $ref: '#/components/responses/IdentifiantsInvalides' }
         '422': { $ref: '#/components/responses/RequeteInvalide' }
+        '503': { $ref: '#/components/responses/ServiceIndisponible' }
 
   /api/sante:
     get:
