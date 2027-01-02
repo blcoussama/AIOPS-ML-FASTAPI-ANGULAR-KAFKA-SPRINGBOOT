@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from aiops.api import erreurs
-from aiops.api.routes import indicateurs, predictions, sante, tickets
+from aiops.api.routes import imports, indicateurs, modeles, parametres, predictions, sante, tickets
 from aiops.commun.configuration import configuration
 
 
@@ -23,7 +23,7 @@ def creer_app() -> FastAPI:
         allow_headers=["*"],
     )
     erreurs.installer(app)
-    for module in (sante, tickets, indicateurs, predictions):
+    for module in (sante, imports, tickets, indicateurs, predictions, modeles, parametres):
         app.include_router(module.routeur)
     return app
 
