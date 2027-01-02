@@ -18,6 +18,8 @@ dependencies = [
     "fastapi>=0.170,<0.171",
     "uvicorn[standard]>=0.58,<0.59",
     "python-multipart>=0.0.37,<0.1",
+    "pyjwt>=2.16,<3",
+    "bcrypt>=5.1,<6",
 ]
 
 [project.optional-dependencies]
@@ -43,4 +45,6 @@ filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`:DeprecationW
 
 [tool.ruff.lint.flake8-bugbear]
 # Style habituel de FastAPI : dépendances et paramètres déclarés en valeur par défaut
-extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File", "fastapi.Form", "fastapi.Security"]
+extend-immutable-calls = [
+    "fastapi.Depends", "fastapi.Query", "fastapi.File", "fastapi.Form", "fastapi.Security", "aiops.api.securite.exiger",
+]

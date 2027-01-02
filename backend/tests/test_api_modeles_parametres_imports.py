@@ -1,6 +1,6 @@
 """API : modèles, paramètres, imports et qualité (AP-06, DO-02, DO-03, DO-08)."""
 
-from tests.api_outils import client, client_avec_modele  # noqa: F401  (fixtures)
+from tests.api_outils import client, client_avec_modele, connecter  # noqa: F401  (fixtures)
 from tests.test_donnees_controles import csv_de, evenement
 from tests.test_modele_entrainement import base_avec_extrait, dossier_artefacts  # noqa: F401  (fixtures)
 
@@ -19,6 +19,9 @@ def test_modeles_et_changement_de_modele_en_service(client_avec_modele):  # noqa
     assert "resolu_le" not in en_service["variables"] and "ouvert_le" in en_service["variables"]
     assert {"precision", "recall", "f1", "matrice_confusion", "tickets_test"} <= set(en_service["metriques"])
 
+    # Choisir le modèle : data scientist seulement
+    assert client_avec_modele.patch("/api/modeles/rl-v1/mise-en-service").json()["code"] == "ACCES_REFUSE"
+    connecter(client_avec_modele, "data-scientist")
     reponse = client_avec_modele.patch("/api/modeles/rl-v1/mise-en-service")
     assert reponse.status_code == 200 and reponse.json()["en_service"] is True
     assert client_avec_modele.get("/api/modeles/en-service").json()["version"] == "rl-v1"

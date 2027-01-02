@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 
 from aiops.api.dependances import session_base
 from aiops.api.schemas import NouvelleValeur, ParametreSortie
+from aiops.api.securite import UtilisateurConnecte, exiger
 from aiops.bdd import Parametre, Utilisateur
+from aiops.bdd.enumerations import Role
 from aiops.commun.erreurs import ErreurMetier
 
 routeur = APIRouter(tags=["Paramètres"])
@@ -53,17 +55,26 @@ def valider(session: Session, cle: str, valeur: str) -> str:
 @routeur.get(
     "/api/parametres", response_model=list[ParametreSortie], summary="Seuils de risque et rythme du simulateur"
 )
-def lister_parametres(session: Session = Depends(session_base)) -> list[ParametreSortie]:
+def lister_parametres(
+    session: Session = Depends(session_base),
+    _: UtilisateurConnecte = Depends(exiger(Role.RESPONSABLE, Role.DATA_SCIENTIST, Role.ADMIN)),
+) -> list[ParametreSortie]:
     return [sortie(session, p) for p in session.scalars(select(Parametre).order_by(Parametre.cle))]
 
 
 @routeur.put("/api/parametres/{cle}", response_model=ParametreSortie, summary="Modifier un paramètre")
-def modifier_parametre(cle: str, demande: NouvelleValeur, session: Session = Depends(session_base)) -> ParametreSortie:
+def modifier_parametre(
+    cle: str,
+    demande: NouvelleValeur,
+    session: Session = Depends(session_base),
+    utilisateur: UtilisateurConnecte = Depends(exiger(Role.ADMIN)),
+) -> ParametreSortie:
     if cle not in CLES:
         raise ErreurMetier(404, "PARAMETRE_INTROUVABLE", f"Le paramètre « {cle} » n'existe pas.")
     parametre = session.get(Parametre, cle) or Parametre(cle=cle)
     parametre.valeur = valider(session, cle, demande.valeur)
     parametre.modifie_le = datetime.now(UTC)
+    parametre.modifie_par = utilisateur.id
     session.add(parametre)
     session.flush()
     return sortie(session, parametre)

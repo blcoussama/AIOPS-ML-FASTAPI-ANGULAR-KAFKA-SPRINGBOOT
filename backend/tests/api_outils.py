@@ -13,8 +13,25 @@ from aiops.modele import en_service
 from aiops.modele.entrainer import entrainer
 from aiops.modele.versions import mettre_en_service
 
+MOTS_DE_PASSE = {
+    "agent": "essai-agent",
+    "responsable": "essai-responsable",
+    "data-scientist": "essai-data_scientist",
+    "admin": "essai-admin",
+}
 
-def client_pour(moteur: Engine) -> TestClient:
+
+def connecter(client: TestClient, identifiant: str) -> TestClient:
+    """Connecte le client avec un compte de démonstration (jeton ajouté à chaque appel)."""
+    reponse = client.post(
+        "/api/auth/jeton", json={"identifiant": identifiant, "mot_de_passe": MOTS_DE_PASSE[identifiant]}
+    )
+    assert reponse.status_code == 200, reponse.text
+    client.headers["Authorization"] = f"Bearer {reponse.json()['jeton']}"
+    return client
+
+
+def client_pour(moteur: Engine, identifiant: str | None = "admin") -> TestClient:
     app = creer_app()
 
     def session_test() -> Iterator[Session]:
@@ -27,7 +44,8 @@ def client_pour(moteur: Engine) -> TestClient:
                 raise
 
     app.dependency_overrides[session_base] = session_test
-    return TestClient(app, raise_server_exceptions=False)
+    client = TestClient(app, raise_server_exceptions=False)
+    return connecter(client, identifiant) if identifiant else client
 
 
 @pytest.fixture

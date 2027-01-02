@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from aiops.bdd.enumerations import Algorithme, ClasseRisque, OriginePrediction, Priorite, Statut
+from aiops.bdd.enumerations import Algorithme, ClasseRisque, OriginePrediction, Priorite, Role, Statut
 
 
 class Sante(BaseModel):
@@ -168,3 +168,18 @@ class RapportQualite(BaseModel):
     cible: dict[str, Any] | None = None
     durees_aberrantes: int | None = None
     jeu_simule: bool | None = None
+
+
+class Identifiants(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    identifiant: str = Field(min_length=1)
+    mot_de_passe: str = Field(min_length=1)
+
+
+class Jeton(BaseModel):
+    jeton: str
+    type: Literal["Bearer"] = "Bearer"
+    expire_le: datetime
+    identifiant: str
+    role: Role
