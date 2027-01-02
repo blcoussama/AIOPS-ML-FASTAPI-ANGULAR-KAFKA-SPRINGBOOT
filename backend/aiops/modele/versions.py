@@ -67,6 +67,11 @@ def mettre_en_service(session: Session, version: str) -> Modele:
     session.flush()
     modele.en_service = True
     session.flush()
+    # Les seuils proposés pour ce modèle deviennent les seuils en vigueur (modifiables ensuite par l'administrateur)
+    if "seuils" in modele.metriques:
+        from aiops.modele.seuils import installer_seuils
+
+        installer_seuils(session, modele.metriques["seuils"])
     return modele
 
 

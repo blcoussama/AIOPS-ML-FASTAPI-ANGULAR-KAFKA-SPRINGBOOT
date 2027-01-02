@@ -98,6 +98,20 @@ Le groupe qui reçoit le ticket à l'ouverture et sa priorité expliquent l'esse
 
 **Facteurs d'une prédiction** (`aiops.modele.explication.facteurs`) : pour chaque variable, écart entre la probabilité du ticket et sa probabilité quand cette variable est remplacée par « manquant » ; les trois plus forts sont rendus au format `FacteurRisque` du contrat de l'API.
 
+### Classes de risque
+
+La probabilité est traduite en classe : **élevé** au-dessus du seuil élevé, **moyen** entre les deux seuils, **faible** en dessous. Les seuils sont choisis sur une période de validation (les 20 % les plus récents de l'apprentissage, le modèle étant réentraîné sur le reste) : le seuil élevé donne le meilleur F1, le seuil moyen détecte encore 90 % des dépassements. Ils sont installés dans les paramètres (`seuil_moyen`, `seuil_eleve`) à la mise en service du modèle ; l'administrateur peut les modifier.
+
+Random Forest en service : seuil moyen **0,31**, seuil élevé **0,53**. Résultats sur le jeu de test :
+
+| Classe | Tickets | SLA réellement dépassés |
+| --- | --- | --- |
+| Élevé | 1 702 | 46,2 % |
+| Moyen | 2 067 | 14,0 % |
+| Faible | 1 215 | 5,8 % |
+
+Un ticket classé « élevé » dépasse son SLA 8 fois plus souvent qu'un ticket classé « faible ».
+
 ## Tests
 
 ```bash

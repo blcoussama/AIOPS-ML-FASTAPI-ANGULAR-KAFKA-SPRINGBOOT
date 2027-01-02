@@ -11,6 +11,7 @@ import argparse
 from datetime import UTC, datetime
 from typing import Any
 
+from sklearn.base import clone
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
@@ -24,6 +25,7 @@ from aiops.modele.evaluer import mesurer
 from aiops.modele.explication import importance_globale
 from aiops.modele.preparation import creer_preparation
 from aiops.modele.separer import PART_TEST, separer
+from aiops.modele.seuils import proposer_seuils, resultats_par_classe
 from aiops.modele.variables import CIBLE, VARIABLES_AUTORISEES, verifier_variables
 from aiops.modele.versions import enregistrer, mettre_en_service
 
@@ -63,6 +65,17 @@ def entrainer(session: Session, version_jeu: str = "uci-498-2019-07-14") -> list
         metriques["tickets_apprentissage"] = int(len(x_app))
         metriques["date_coupure"] = separation.date_coupure.isoformat()
         metriques["importance_variables"] = importance_globale(pipeline, x_test, y_test)
+        # Seuils choisis sur la fin de l'apprentissage (validation), jamais sur le test (aiops.modele.seuils)
+        validation = separer(separation.apprentissage, PART_TEST)
+        pipeline_validation = clone(pipeline).fit(
+            validation.apprentissage[list(VARIABLES_AUTORISEES)], validation.apprentissage[CIBLE]
+        )
+        probabilite_validation = pipeline_validation.predict_proba(validation.test[list(VARIABLES_AUTORISEES)])[
+            :, list(pipeline_validation.classes_).index(True)
+        ]
+        seuils = proposer_seuils(validation.test[CIBLE].to_numpy(), probabilite_validation)
+        metriques["seuils"] = seuils
+        metriques["classes_test"] = resultats_par_classe(y_test.to_numpy(), probabilite, seuils)
         modeles.append(
             enregistrer(
                 session,
