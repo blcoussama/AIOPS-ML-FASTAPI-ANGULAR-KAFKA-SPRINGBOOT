@@ -35,6 +35,23 @@ alembic downgrade base     # retire tout le schéma
 
 `AIOPS_DATABASE_URL` (par exemple `postgresql+psycopg://utilisateur:motdepasse@localhost:5432/aiops`) remplace les variables `POSTGRES_*`.
 
+## Import des tickets
+
+```bash
+bash ../donnees/telecharger.sh                                   # jeu complet dans donnees/brutes/
+python -m aiops.donnees.importer ../donnees/brutes/incident_event_log.csv --version-jeu uci-498-2019-07-14
+```
+
+L'import lit un fichier CSV ou JSON (50 Mo au plus) au format du journal d'événements (`donnees/README.md`) :
+
+- chaque ligne lue est gardée telle quelle dans `tickets_bruts`, avec son motif si elle est écartée ;
+- une ligne invalide (identifiant absent, date d'ouverture invalide, résolution avant l'ouverture, état ou priorité inconnus) est rejetée **sans interrompre l'import** ;
+- une ligne strictement identique à une ligne déjà lue, ou un ticket déjà en base, est un doublon ;
+- chaque ticket est reconstitué dans `tickets` : valeurs d'ouverture lues sur son **premier** événement, statut, résolution et SLA dépassé sur son **dernier** ;
+- le rapport (lignes lues, acceptées, rejetées, doublons) est enregistré dans `imports`.
+
+Un fichier sans l'une des colonnes obligatoires est refusé en entier (`COLONNE_MANQUANTE`).
+
 ## Tests
 
 ```bash

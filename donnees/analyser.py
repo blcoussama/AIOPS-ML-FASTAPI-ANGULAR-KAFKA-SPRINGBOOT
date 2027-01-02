@@ -28,7 +28,8 @@ def charger() -> pd.DataFrame:
     journal["sys_mod_count"] = journal["sys_mod_count"].astype(int)
     for colonne in ("opened_at", "resolved_at", "closed_at", "sys_updated_at"):
         journal[f"{colonne}_date"] = pd.to_datetime(journal[colonne], format=FORMAT_DATE, errors="coerce")
-    return journal.sort_values(["number", "sys_mod_count", "sys_updated_at_date"], kind="stable")
+    # Ordre chronologique : heure de mise à jour, puis numéro de mise à jour (le numéro seul n'est pas fiable)
+    return journal.sort_values(["number", "sys_updated_at_date", "sys_mod_count"], kind="stable")
 
 
 def analyser(journal: pd.DataFrame) -> None:
