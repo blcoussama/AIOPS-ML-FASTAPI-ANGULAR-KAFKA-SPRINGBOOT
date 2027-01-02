@@ -1,11 +1,11 @@
 """Schémas Pydantic des entrées et sorties de l'API, identiques au contrat (docs/contrats/openapi.yaml)."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from aiops.bdd.enumerations import ClasseRisque, OriginePrediction, Priorite
+from aiops.bdd.enumerations import ClasseRisque, OriginePrediction, Priorite, Statut
 
 
 class Sante(BaseModel):
@@ -69,3 +69,48 @@ class Erreur(BaseModel):
     message: str
     horodatage: datetime
     details: dict[str, Any] | None = None
+
+
+class TicketSortie(BaseModel):
+    numero: str
+    ouvert_le: datetime
+    resolu_le: datetime | None = None
+    priorite: Priorite
+    statut: Statut
+    categorie: str
+    sous_categorie: str | None = None
+    groupe: str | None = None
+    canal: str | None = None
+    delai_promis_minutes: int | None = None
+    duree_resolution_minutes: float | None = None
+    sla_depasse: bool | None = Field(default=None, description="Résultat réel, jamais une prédiction")
+
+
+class FiltresRappel(BaseModel):
+    debut: date | None = None
+    fin: date | None = None
+    priorite: list[str] = []
+    categorie: list[str] = []
+    statut: list[str] = []
+
+
+class DelaiResolution(BaseModel):
+    mediane: float | None
+    moyenne: float | None
+
+
+class VolumeJour(BaseModel):
+    date: date
+    volume: int
+
+
+class Indicateurs(BaseModel):
+    filtres: FiltresRappel
+    volume: int = Field(description="Tickets dans les filtres, annulés exclus")
+    backlog: int = Field(description="Tickets non résolus : NOUVEAU, EN_COURS, EN_ATTENTE")
+    delai_resolution_heures: DelaiResolution
+    taux_respect_sla: float | None = Field(description="En pourcentage")
+    taux_depassement: float | None = Field(description="En pourcentage")
+    tickets_a_risque: int
+    repartitions: dict[str, dict[str, int]]
+    evolution: list[VolumeJour]
