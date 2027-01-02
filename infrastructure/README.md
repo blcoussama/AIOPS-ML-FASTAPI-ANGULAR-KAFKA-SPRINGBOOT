@@ -20,6 +20,7 @@ docker compose ps         # postgres, kafka et kafka-ui « (healthy) » ; kafka-
 | PostgreSQL, base `aiops` | `localhost:5432` | `postgres:5432` |
 | Kafka | `localhost:9092` | `kafka:9092` |
 | Kafka UI | http://localhost:8085 | — |
+| Simulateur (rejeu dans `tickets-entrants`) | — | — |
 
 Les ports publiés se changent dans `.env` (`POSTGRES_PORT`, `KAFKA_PORT`, `KAFKA_UI_PORT`) si l'un d'eux est déjà pris sur le poste.
 
@@ -49,3 +50,7 @@ docker compose down       # arrête les conteneurs, les données restent dans le
 ```
 
 `docker compose down -v` efface aussi les volumes, donc la base et les messages : à n'utiliser que pour repartir de zéro.
+
+## Simulateur
+
+`docker compose up -d --build simulateur` construit l'image du simulateur (`simulateur/Dockerfile`) et lance le rejeu dès que les topics existent. Le dossier `donnees/` est monté en lecture seule ; `SIMULATEUR_FICHIER` (chemin sous `donnees/`), `SIMULATEUR_RYTHME_SECONDES` et `SIMULATEUR_DEMARRAGE_AUTOMATIQUE` se règlent dans `.env`. Les messages se lisent dans Kafka UI, topic `tickets-entrants`.

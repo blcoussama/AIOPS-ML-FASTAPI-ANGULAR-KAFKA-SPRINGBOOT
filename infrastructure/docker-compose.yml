@@ -90,6 +90,20 @@ services:
       retries: 10
       start_period: 20s
 
+  # Rejoue l'historique des tickets dans le topic tickets-entrants (un ticket toutes les 2 s par défaut)
+  simulateur:
+    build: ../simulateur
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SIMULATEUR_FICHIER: /donnees/${SIMULATEUR_FICHIER:-exemple/incident_event_log_extrait.csv}
+      SIMULATEUR_RYTHME_SECONDES: ${SIMULATEUR_RYTHME_SECONDES:-2}
+      SIMULATEUR_DEMARRAGE_AUTOMATIQUE: ${SIMULATEUR_DEMARRAGE_AUTOMATIQUE:-true}
+    volumes:
+      - ../donnees:/donnees:ro
+    depends_on:
+      kafka-topics:
+        condition: service_completed_successfully
+
 volumes:
   postgres-data:
   kafka-data:
