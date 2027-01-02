@@ -25,7 +25,7 @@ python donnees/analyser.py --exemple # régénère l'extrait versionné
 
 ## Structure : un journal d'événements
 
-Le fichier n'a pas une ligne par ticket mais **une ligne par mise à jour d'un ticket** : 141 712 événements pour 24 918 incidents (5,7 événements par incident en moyenne). Les lignes d'un même incident partagent le même `number` et se suivent selon `sys_mod_count`.
+Le fichier n'a pas une ligne par ticket mais **une ligne par mise à jour d'un ticket** : 141 712 événements pour 24 918 incidents (5,7 événements par incident en moyenne). Les lignes d'un même incident partagent le même `number` ; elles sont rangées par heure de mise à jour (`sys_updated_at`), puis par `sys_mod_count`. Le numéro de mise à jour seul n'est pas fiable : la source le réutilise pour 5 événements différents (par exemple `INC0000135`).
 
 Deux règles en découlent, appliquées par l'import et par le modèle :
 
@@ -76,9 +76,24 @@ Chiffres mesurés sur le jeu complet, au dernier événement. Les priorités cri
 | `problem_id`, `rfc`, `vendor`, `caused_by`, `cmdb_ci` | Liens vers un problème, un changement, un fournisseur, un équipement (98 à 100 % manquants) | Postérieures | — |
 | `active`, `sys_created_at`, `sys_updated_by`, `sys_updated_at` | Champs techniques du journal | Technique | — |
 
+## Résultat de l'import (jeu complet)
+
+`python -m aiops.donnees.importer donnees/brutes/incident_event_log.csv --version-jeu uci-498-2019-07-14` (environ 2 minutes) :
+
+| Mesure | Valeur |
+| --- | --- |
+| Lignes lues | 141 712 |
+| Lignes acceptées | 141 707 |
+| Lignes rejetées | 5 — « état inconnu (-100) » |
+| Doublons (lignes strictement identiques) | 0 |
+| Tickets reconstitués | 24 918, tous clos (statut FERME au dernier événement) |
+| SLA dépassé | 9 115 (36,6 %) |
+| Catégorie manquante au premier événement | 39 tickets, enregistrés avec la catégorie `inconnue` |
+| Groupe manquant au premier événement | 906 tickets (3,6 %) |
+
 ## Limites connues
 
-- **Journal incomplet au début** : pour 1 819 incidents, le premier événement enregistré est déjà à l'état Resolved (et 6 504 à Active) ; leurs valeurs « à l'ouverture » peuvent déjà avoir changé. Ils sont gardés, et la limite est signalée dans les résultats.
+- **Journal incomplet au début** : pour 1 819 incidents, le premier événement enregistré est déjà à l'état Resolved (et 6 503 à Active) ; leurs valeurs « à l'ouverture » peuvent déjà avoir changé. Ils sont gardés, et la limite est signalée dans les résultats.
 - **1 556 incidents clos sans date de résolution** : leur cible est connue (`made_sla`), mais pas leur durée ; ils sont exclus des indicateurs de délai.
 - **Pas de fuseau horaire** dans la source : les dates sont traitées comme des heures UTC (hypothèse, non validée).
 - **Priorité très déséquilibrée** : 94 % des tickets sont de priorité modérée.
