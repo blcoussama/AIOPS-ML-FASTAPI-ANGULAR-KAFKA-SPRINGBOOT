@@ -1,6 +1,7 @@
 """Configuration lue dans les variables d'environnement (jamais de secret dans le code)."""
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -15,6 +16,8 @@ class Configuration(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = 5432
     postgres_db: str = "aiops"
+    # Dossier des modèles sauvegardés (artefacts/<version>/modele.joblib), hors Git
+    aiops_dossier_artefacts: Path = Path(__file__).resolve().parents[2] / "artefacts"
 
     @property
     def url_base(self) -> str:
